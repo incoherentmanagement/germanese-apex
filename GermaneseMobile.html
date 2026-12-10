@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#07090D">
+<title>Germanese Apex Mobile Logger</title>
+<style>
+  :root { --bg:#07090D; --pan:#0E1218; --line:#1E2530; --gd:#FFC800; --cy:#00E5FF; --rd:#E10600; --wh:#F5F7FA; --tx:#AEB4BE; --mu:#545A66; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--wh); font-family:Bahnschrift, "DIN Alternate", "SF Pro Display", -apple-system, system-ui, sans-serif; }
+  body { padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px); min-height:100vh;
+         background-image:linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+         background-size:32px 32px; background-attachment:fixed; }
+  header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--gd); padding-bottom:8px; }
+  .brand { font-weight:700; letter-spacing:.08em; color:var(--gd); font-size:15px; }
+  .badge { font-size:10px; border:1px solid var(--rd); color:var(--wh); padding:3px 7px; background:#2a0806; letter-spacing:.06em; }
+  .sub { color:var(--mu); font-size:11px; letter-spacing:.14em; margin:8px 0 12px; }
+  .speed { text-align:center; margin:4px 0 6px; }
+  .speed b { font-size:92px; line-height:1; font-variant-numeric:tabular-nums; color:var(--wh); }
+  .speed span { display:block; color:var(--mu); font-size:12px; letter-spacing:.2em; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .cell { background:var(--pan); border:1px solid var(--line); padding:8px 10px; clip-path:polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  .cell i { display:block; font-style:normal; color:var(--mu); font-size:10px; letter-spacing:.12em; }
+  .cell b { font-size:18px; font-variant-numeric:tabular-nums; }
+  .row { display:flex; gap:10px; margin-top:10px; align-items:stretch; }
+  canvas { background:var(--pan); border:1px solid var(--line); display:block; }
+  #gball { width:120px; height:120px; flex:none; }
+  #route { width:100%; height:180px; margin-top:10px; }
+  #rec { display:block; width:100%; margin:14px 0 10px; height:86px; border:2px solid var(--gd); background:#1a1500; color:var(--gd);
+         font:700 26px/1 inherit; font-family:inherit; letter-spacing:.14em; border-radius:4px; }
+  #rec.on { border-color:var(--rd); background:#2a0806; color:var(--wh); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(225,6,0,.25); } }
+  .btns { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .btns button { height:46px; background:var(--pan); color:var(--cy); border:1px solid var(--cy); font:700 13px inherit; font-family:inherit; letter-spacing:.08em; border-radius:3px; }
+  .btns button.warn { color:var(--rd); border-color:var(--rd); }
+  .btns button:disabled { opacity:.35; }
+  #status { margin-top:10px; font-size:11px; color:var(--tx); letter-spacing:.06em; min-height:30px; }
+  .meta { color:var(--mu); font-size:10px; line-height:1.5; margin-top:8px; }
+  .side { flex:1; display:grid; gap:8px; }
+</style>
+</head>
+<body>
+<header><div class="brand">GERMANESE APEX // MOBILE</div><div class="badge">@THEGERMANESECPT</div></header>
+<div class="sub">REAL ROAD // GPS LOGGER</div>
+
+<div class="speed"><b id="spd">0</b><span>KM/H</span></div>
+
+<div class="grid">
+  <div class="cell"><i>ALTITUDE</i><b id="alt">--</b></div>
+  <div class="cell"><i>DISTANCE</i><b id="dist">0.00</b></div>
+  <div class="cell"><i>TIME</i><b id="dur">0:00</b></div>
+  <div class="cell"><i>LAT G</i><b id="glat">+0.00</b></div>
+  <div class="cell"><i>LON G</i><b id="glon">+0.00</b></div>
+  <div class="cell"><i>MAX SPD</i><b id="vmax">0</b></div>
+</div>
+
+<div class="row">
+  <canvas id="gball" width="240" height="240"></canvas>
+  <div class="side">
+    <div class="cell"><i>POSITION</i><b id="pos" style="font-size:13px">--</b></div>
+    <div class="cell"><i>GPS ACC · SAMPLES · G-SOURCE</i><b id="acc" style="font-size:13px">-- · 0 · GPS</b></div>
+  </div>
+</div>
+
+<canvas id="route" width="720" height="360"></canvas>
+
+<button id="rec">● START RECORDING</button>
+<div class="btns">
+  <button id="csv" disabled>EXPORT .CSV</button>
+  <button id="gpx" disabled>EXPORT .GPX</button>
+  <button id="clr" class="warn" disabled>CLEAR</button>
+</div>
+<div id="status">Ready. Tap START, allow Location + Motion access. Keep the screen on while driving.</div>
+<div class="meta">
+  Records GPS position, altitude, speed and G-forces fully offline on the phone. Export the file (Share ▸ Save to Files / AirDrop)
+  and load it on the PC with <b>Window 3 ▸ IMPORT ROAD (.CSV/.GPX)</b> in GermaneseApex.py.<br>
+  Safari only grants Location/Motion on <b>https://</b> pages. Mount the phone firmly; G-forces auto-align to the car after a few
+  accelerations/corners (until then they are derived from GPS).
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = 'germanese_apex_drive_v1';
+  let rec = false, watchId = null, wake = null, t0 = 0, pts = [], dist = 0, vmax = 0, last = null;
+  // ---- IMU state (device frame): gravity low-pass, learned forward / lateral axes, accumulator since last fix
+  let grav = null, fwd = null, lat = null, nF = 0, nL = 0, accSum = [0, 0, 0], accN = 0, gNow = [0, 0], gSrc = 'GPS';
+
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.pts && s.pts.length) { pts = s.pts; dist = s.dist || 0; vmax = s.vmax || 0; } } catch (e) {}
+
+  const v3 = {
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+    len: a => Math.hypot(a[0], a[1], a[2]),
+    nrm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+    lerp: (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f],
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const R = 6371008.8, rad = Math.PI / 180;
+  const metres = (a, b) => { const x = (b.lon - a.lon) * rad * Math.cos(a.lat * rad) * R, y = (b.lat - a.lat) * rad * R; return Math.hypot(x, y); };
+  const bearing = (a, b) => Math.atan2((b.lat - a.lat), (b.lon - a.lon) * Math.cos(a.lat * rad));
+
+  function onMotion(e) {
+    const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+    const ag = [g.x, g.y, g.z];
+    grav = grav ? v3.lerp(grav, ag, 0.04) : ag;
+    const a = (e.acceleration && e.acceleration.x != null) ? [e.acceleration.x, e.acceleration.y, e.acceleration.z] : v3.sub(ag, grav);
+    const gd = v3.nrm(grav), h = v3.sub(a, v3.mul(gd, v3.dot(a, gd)));          // horizontal (car-plane) acceleration
+    accSum = [accSum[0] + h[0], accSum[1] + h[1], accSum[2] + h[2]]; accN++;
+  }
+
+  function onFix(p) {
+    const c = p.coords, now = p.timestamp || Date.now();
+    const fix = { lat: c.latitude, lon: c.longitude, alt: c.altitude, acc: c.accuracy, t: now };
+    let v = (c.speed != null && c.speed >= 0) ? c.speed : null, gxGps = 0, gyGps = 0;
+    if (last) {
+      const dt = Math.max((now - last.t) / 1000, 0.05), d = metres(last, fix);
+      if (v == null) v = d / dt;
+      if (rec && (c.accuracy || 99) < 50) dist += d;
+      gyGps = clamp((v - last.v) / dt / 9.81, -2.5, 2.5);
+      if (d > 1 && last.hdg != null) {
+        const hd = bearing(last, fix); let dh = hd - last.hdg; dh = (dh + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+        gxGps = clamp(v * dh / dt / 9.81, -2.5, 2.5); fix.hdg = hd;
+      } else fix.hdg = d > 1 ? bearing(last, fix) : last.hdg;
+    } else fix.hdg = null;
+    v = v || 0; fix.v = v;
+    // ---- IMU: average horizontal accel since last fix, learn car axes from GPS-confirmed events
+    let gx = gxGps, gy = gyGps;
+    if (accN > 0) {
+      const h = v3.mul(accSum, 1 / accN); accSum = [0, 0, 0]; accN = 0;
+      if (Math.abs(gyGps) > 0.15 && v3.len(h) > 1.2) { const t = v3.nrm(v3.mul(h, Math.sign(gyGps))); fwd = fwd ? v3.nrm(v3.lerp(fwd, t, 0.15)) : t; nF++; }
+      if (fwd && Math.abs(gxGps) > 0.2 && v3.len(h) > 1.2) {
+        const perp = v3.sub(h, v3.mul(fwd, v3.dot(h, fwd)));
+        if (v3.len(perp) > 0.8) { const t = v3.nrm(v3.mul(perp, Math.sign(gxGps))); lat = lat ? v3.nrm(v3.lerp(lat, t, 0.15)) : t; nL++; }
+      }
+      if (fwd && lat && nF >= 6 && nL >= 6) { gy = v3.dot(h, fwd) / 9.81; gx = v3.dot(h, lat) / 9.81; gSrc = 'IMU'; }
+    }
+    gNow = [gNow[0] * 0.4 + gx * 0.6, gNow[1] * 0.4 + gy * 0.6];
+    last = fix;
+    if (rec) {
+      const kmh = v * 3.6; vmax = Math.max(vmax, kmh);
+      pts.push({ t: (now - t0) / 1000, iso: new Date(now).toISOString(), lat: fix.lat, lon: fix.lon,
+                 alt: fix.alt == null ? 0 : fix.alt, kmh, gx: gNow[0], gy: gNow[1], acc: fix.acc || 0 });
+      if (pts.length % 10 === 0) persist();
+    }
+    render(fix);
+  }
+
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify({ pts, dist, vmax })); } catch (e) { status('Storage full — export now.'); } }
+  function status(s) { $('status').textContent = s; }
+  const f2 = v => (v >= 0 ? '+' : '') + v.toFixed(2);
+
+  function render(fix) {
+    $('spd').textContent = fix ? Math.round(fix.v * 3.6) : 0;
+    $('alt').textContent = fix && fix.alt != null ? Math.round(fix.alt) + ' m' : '--';
+    $('dist').textContent = (dist / 1000).toFixed(2);
+    $('vmax').textContent = Math.round(vmax);
+    $('glat').textContent = f2(gNow[0]); $('glon').textContent = f2(gNow[1]);
+    $('pos').textContent = fix ? fix.lat.toFixed(5) + ', ' + fix.lon.toFixed(5) : '--';
+    $('acc').textContent = (fix && fix.acc ? '±' + Math.round(fix.acc) + ' m' : '--') + ' · ' + pts.length + ' · ' + gSrc;
+    const s = pts.length ? pts[pts.length - 1].t : 0;
+    $('dur').textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    ['csv', 'gpx', 'clr'].forEach(id => $(id).disabled = rec || !pts.length);
+    drawG(); drawRoute();
+  }
+
+  function drawG() {
+    const c = $('gball'), x = c.getContext('2d'), W = c.width, m = W / 2, r = W * 0.44;
+    x.clearRect(0, 0, W, W); x.lineWidth = 2;
+    for (let k = 1; k <= 3; k++) { x.strokeStyle = k === 3 ? '#00E5FF' : '#1E2530'; x.beginPath(); x.arc(m, m, r * k / 3, 0, 7); x.stroke(); }
+    x.strokeStyle = '#1E2530'; x.beginPath(); x.moveTo(m - r, m); x.lineTo(m + r, m); x.moveTo(m, m - r); x.lineTo(m, m + r); x.stroke();
+    const px = m + clamp(gNow[0], -1.5, 1.5) / 1.5 * r, py = m - clamp(gNow[1], -1.5, 1.5) / 1.5 * r;
+    x.fillStyle = 'rgba(255,200,0,.25)'; x.beginPath(); x.arc(px, py, 16, 0, 7); x.fill();
+    x.fillStyle = '#FFC800'; x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill();
+    x.fillStyle = '#545A66'; x.font = '18px sans-serif'; x.fillText('1.5G', m + r * 0.72, m - r * 0.72);
+  }
+
+  function drawRoute() {
+    const c = $('route'), x = c.getContext('2d'), W = c.width, H = c.height;
+    x.clearRect(0, 0, W, H);
+    if (pts.length < 2) { x.fillStyle = '#545A66'; x.font = '24px sans-serif'; x.textAlign = 'center'; x.fillText('ROUTE TRACE', W / 2, H / 2); return; }
+    let a = Infinity, b = -Infinity, cc = Infinity, d = -Infinity, vmx = 1;
+    const step = Math.max(1, Math.floor(pts.length / 1500)), P = [];
+    for (let i = 0; i < pts.length; i += step) P.push(pts[i]);
+    const k = Math.cos(pts[0].lat * rad);
+    for (const p of P) { const X = p.lon * k, Y = p.lat; a = Math.min(a, X); b = Math.max(b, X); cc = Math.min(cc, Y); d = Math.max(d, Y); vmx = Math.max(vmx, p.kmh); }
+    const s = Math.min((W - 30) / ((b - a) || 1e-9), (H - 30) / ((d - cc) || 1e-9)), ox = (W - (b - a) * s) / 2, oy = (H - (d - cc) * s) / 2;
+    const XY = p => [ox + (p.lon * k - a) * s, H - oy - (p.lat - cc) * s];
+    x.lineWidth = 4; x.lineCap = 'round';
+    for (let i = 1; i < P.length; i++) {
+      const f = P[i].kmh / vmx; x.strokeStyle = P[i].gy < -0.3 ? '#E10600' : `hsl(${48 + f * 140}, 100%, 55%)`;
+      x.beginPath(); x.moveTo(...XY(P[i - 1])); x.lineTo(...XY(P[i])); x.stroke();
+    }
+    const e = XY(P[P.length - 1]); x.fillStyle = '#fff'; x.beginPath(); x.arc(e[0], e[1], 7, 0, 7); x.fill();
+  }
+
+  async function start() {
+    if (!('geolocation' in navigator)) return status('No geolocation in this browser.');
+    if (!window.isSecureContext) status('Warning: page is not https — Safari may block Location/Motion.');
+    try {   // iOS 13+: motion permission must be requested inside the tap
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        if (await DeviceMotionEvent.requestPermission() !== 'granted') gSrc = 'GPS';
+      }
+      window.addEventListener('devicemotion', onMotion);
+    } catch (e) { gSrc = 'GPS'; }
+    if (pts.length && !confirm('Append to the existing recording? (Cancel = start a new one)')) { pts = []; dist = 0; vmax = 0; }
+    t0 = Date.now() - (pts.length ? pts[pts.length - 1].t * 1000 : 0);
+    rec = true; last = null;
+    watchId = navigator.geolocation.watchPosition(onFix, err => status('GPS error: ' + err.message), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+    $('rec').classList.add('on'); $('rec').textContent = '■ STOP RECORDING'; status('Recording… keep this page open and the screen on.');
+    render(null);
+  }
+
+  function stop() {
+    rec = false;
+    if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null;
+    window.removeEventListener('devicemotion', onMotion);
+    try { wake && wake.release(); } catch (e) {} wake = null;
+    persist();
+    $('rec').classList.remove('on'); $('rec').textContent = '● START RECORDING';
+    status(pts.length + ' samples saved on this phone. Export as .CSV or .GPX.');
+    render(last);
+  }
+
+  const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; };
+
+  async function save(name, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    try {
+      const file = new File([blob], name, { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return status('Shared ' + name); }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    status('Downloaded ' + name);
+  }
+
+  function toCSV() {
+    const rows = ['t_s,time_iso,lat,lon,alt_m,speed_kmh,gx,gy,acc_m'];
+    for (const p of pts) rows.push([p.t.toFixed(3), p.iso, p.lat.toFixed(7), p.lon.toFixed(7), p.alt.toFixed(1),
+                                    p.kmh.toFixed(2), p.gx.toFixed(3), p.gy.toFixed(3), p.acc.toFixed(1)].join(','));
+    return rows.join('\n') + '\n';
+  }
+
+  function toGPX() {
+    const seg = pts.map(p => `      <trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"><ele>${p.alt.toFixed(1)}</ele><time>${p.iso}</time>` +
+      `<extensions><speed>${(p.kmh / 3.6).toFixed(3)}</speed><gx>${p.gx.toFixed(3)}</gx><gy>${p.gy.toFixed(3)}</gy></extensions></trkpt>`).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Germanese Apex Mobile Logger" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+      `  <trk><name>Germanese Apex drive ${stamp()}</name><trkseg>\n${seg}\n  </trkseg></trk>\n</gpx>\n`;
+  }
+
+  $('rec').onclick = () => rec ? stop() : start();
+  $('csv').onclick = () => save(`germanese_road_${stamp()}.csv`, toCSV(), 'text/csv');
+  $('gpx').onclick = () => save(`germanese_road_${stamp()}.gpx`, toGPX(), 'application/gpx+xml');
+  $('clr').onclick = () => { if (confirm('Delete the recording stored on this phone?')) { pts = []; dist = 0; vmax = 0; localStorage.removeItem(KEY); render(null); status('Cleared.'); } };
+  document.addEventListener('visibilitychange', async () => {
+    if (rec && document.visibilityState === 'visible' && 'wakeLock' in navigator) { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+    if (rec && document.visibilityState === 'hidden') persist();
+  });
+  if (pts.length) status(pts.length + ' samples from a previous recording are stored — export, clear, or START to append.');
+  render(null);
+})();
+</script>
+</body>
+</html>
