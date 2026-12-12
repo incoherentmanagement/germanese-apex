@@ -90,6 +90,51 @@
   #stealth .r::before { content:""; width:9px; height:9px; border-radius:50%; background:#8a0300; box-shadow:0 0 8px #5a0200; }
   #stealth .h { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 24px); width:100%; text-align:center; color:#1a1a1a; font-size:10px; letter-spacing:.2em; }
   @keyframes dim { 0%,100% { opacity:.25; } 50% { opacity:1; } }
+  /* ---- 3D building navigator ---- */
+  .mapwrap { position:relative; aspect-ratio:720/440; border:1px solid var(--line); background:#05070A; overflow:hidden; }
+  .mapwrap.gl { aspect-ratio:1/0.82; }
+  .mapwrap #map { border:none; width:100%; height:100%; aspect-ratio:auto; }
+  #gl, #fog { position:absolute; inset:0; display:none; }
+  #fog { pointer-events:none; z-index:2; background:transparent; border:none; width:100%; height:100%; }
+  .mapwrap.gl #gl { display:block; }
+  .mapwrap.gl #map { display:none; }
+  .hud { position:absolute; left:8px; top:6px; z-index:3; pointer-events:none; color:var(--gd); font-size:11px; font-weight:700;
+         letter-spacing:.12em; text-shadow:0 0 4px #000, 0 0 8px #000; display:none; }
+  .maptools { display:flex; gap:6px; margin-top:6px; align-items:center; }
+  .maptools i { flex:1; font-style:normal; color:var(--mu); font-size:9px; letter-spacing:.12em; text-align:right; }
+  .maplibregl-ctrl-attrib { background:rgba(7,9,13,.75) !important; color:#565C68 !important; }
+  .maplibregl-ctrl-attrib a { color:#7a808c !important; }
+  .mk-me { width:26px; height:26px; background:var(--gd); clip-path:polygon(50% 0, 100% 100%, 50% 74%, 0 100%); filter:drop-shadow(0 0 6px #FFC800); }
+  .mk-dest { width:28px; height:36px; pointer-events:none; }
+  .mk-dest i { position:absolute; left:3px; top:0; width:22px; height:22px; border-radius:50% 50% 50% 0; background:var(--rd); transform:rotate(-45deg);
+               border:3px solid #fff; box-shadow:0 0 14px var(--rd); }
+  .mk-crew { display:flex; flex-direction:column; align-items:center; cursor:pointer; }
+  .mk-crew b { width:16px; height:16px; border-radius:50%; background:var(--c); border:2px solid #fff; box-shadow:0 0 10px var(--c); }
+  .mk-crew span { font-size:10px; font-weight:700; letter-spacing:.08em; color:var(--c); background:rgba(0,0,0,.75); padding:1px 4px; margin-top:2px; white-space:nowrap; }
+  .mk-crew.sel b { box-shadow:0 0 0 4px rgba(255,255,255,.25), 0 0 16px var(--c); }
+  .mk-crew.stale { opacity:.4; }
+  .navcard { display:none; margin-top:6px; background:var(--pan); border:1px solid var(--cy); align-items:center; gap:8px; padding:6px 8px; }
+  .navcard.on { display:flex; }
+  .navcard .ng { width:48px; height:48px; flex:none; display:grid; place-items:center; font-size:32px; color:var(--cy); border:1px solid #0b3a44; transition:transform .4s; }
+  .navcard .nt { flex:1; min-width:0; }
+  .navcard b { display:block; font-size:14px; letter-spacing:.05em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .navcard em { display:block; font-style:normal; font-size:10px; color:var(--tx); letter-spacing:.1em; margin-top:2px; }
+  .tool.crew { color:var(--gn); border-color:var(--gn); }
+  #crewP { display:none; margin-top:6px; border:1px solid var(--gn); background:#06110b; padding:8px; }
+  #crewP.on { display:block; }
+  .crewin { display:flex; gap:6px; }
+  .crewin input { flex:1; min-width:0; height:36px; background:var(--pan); border:1px solid var(--line); color:var(--gn); padding:0 8px; font-size:12px;
+                  letter-spacing:.1em; text-transform:uppercase; border-radius:0; outline:none; }
+  .crewin input:focus { border-color:var(--gn); }
+  #crewList { display:grid; gap:4px; margin-top:6px; }
+  #crewList button { display:flex; align-items:center; gap:8px; height:36px; background:var(--pan); border:1px solid var(--line); color:var(--wh); font-weight:700;
+                     font-size:12px; letter-spacing:.08em; text-align:left; padding:0 8px; border-radius:0; }
+  #crewList button.on { border-color:var(--gn); }
+  #crewList button b { width:10px; height:10px; border-radius:50%; flex:none; }
+  #crewList button i { margin-left:auto; font-style:normal; color:var(--tx); font-size:10px; font-weight:400; }
+  #finder { width:150px; height:150px; flex:none; }
+  .fbtns { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .fbtns button { height:34px; background:var(--pan); color:var(--gn); border:1px solid var(--gn); font-weight:700; font-size:11px; letter-spacing:.08em; border-radius:0; }
 </style>
 </head>
 <body>
@@ -170,7 +215,40 @@
   <i>LIVE ROUTE</i>
   <div class="seg"><button class="chip" data-v="holo">3D HOLO</button><button class="chip" data-v="follow">FOLLOW</button><button class="chip" data-v="top">2D TOP</button></div>
 </div>
-<canvas id="map" width="720" height="440"></canvas>
+<div class="mapwrap" id="mapwrap">
+  <canvas id="map" width="720" height="440"></canvas>
+  <div id="gl"></div>
+  <canvas id="fog"></canvas>
+  <div class="hud" id="hud"></div>
+</div>
+<div class="maptools">
+  <button class="chip" id="glBtn">3D BUILDINGS</button><button class="chip" id="fogBtn">FOG OF WAR</button>
+  <i id="mapHint">TAP MAP TO PIN DESTINATION</i>
+</div>
+<div class="navcard" id="navCard">
+  <div class="ng" id="navG">↑</div>
+  <div class="nt"><b id="navTxt">--</b><em id="navSub">--</em></div>
+  <button class="chip red" id="navX">✕ PIN</button>
+</div>
+<button class="tool crew" id="crewBtn">⌖ CREW LINK</button>
+<div id="crewP">
+  <div class="crewin">
+    <input id="room" maxlength="40" placeholder="ROOM CODE · GERMANESE-KENT" autocomplete="off" spellcheck="false">
+    <input id="callsign" maxlength="16" placeholder="CALLSIGN" autocomplete="off" spellcheck="false">
+  </div>
+  <button class="tool crew" id="crewGo">CONNECT &amp; SHARE LOCATION</button>
+  <div class="meta" id="crewMsg">Everyone with the same room code sees each other live. Beacons are AES-256 encrypted with a key derived from the room code.</div>
+  <div id="crewList"></div>
+  <div class="row">
+    <canvas id="finder" width="300" height="300"></canvas>
+    <div class="rtx">
+      <div class="cell"><i>TARGET</i><b id="fName">--</b></div>
+      <div class="cell hot"><i>DISTANCE</i><b id="fDist">--</b></div>
+      <div class="cell"><i>BEARING · SPEED</i><b id="fBrg" style="font-size:13px">--</b></div>
+      <div class="fbtns"><button id="fRoute">ROUTE TO</button><button id="fCenter">CENTER</button></div>
+    </div>
+  </div>
+</div>
 
 <button id="rec">● START RECORDING</button>
 <button id="resume">▶ RESUME PREVIOUS ROUTE</button>
@@ -184,7 +262,10 @@
   Fully offline: GPS, motion and orientation sensors are recorded on the phone and stored locally, so you can stop, close the page and
   resume later. Safari only grants Location/Motion on <b>https://</b> pages (GitHub Pages works). Mount the phone firmly and tap
   <b>ZERO LEVEL</b> once it sits level; cornering/braking G auto-aligns to the vehicle after a few accelerations and corners.
-  STEALTH DIM blacks the screen (OLED saving) while keeping it awake — double-tap to wake.
+  STEALTH DIM blacks the screen (OLED saving) while keeping it awake — double-tap to wake.<br>
+  3D BUILDINGS uses free OpenFreeMap vector tiles (© OpenMapTiles © OpenStreetMap) and falls back to the offline canvas with no signal.
+  Tap the map to pin a destination (offline canvas: in 2D TOP). Routing: OSRM (car) / FOSSGIS OSRM (foot), else direct bearing.
+  CREW LINK relays encrypted beacons through the free public HiveMQ broker — use a long, unusual room code.
 </div>
 
 <div id="stealth"><div class="r">REC</div><div class="h">DOUBLE-TAP TO WAKE</div></div>
@@ -376,6 +457,7 @@
       maxAlt = maxAlt == null ? fix.alt : Math.max(maxAlt, fix.alt);
     }
     last = fix;
+    if (acc < 50) fogAdd(fix.lat, fix.lon);
     if (S.rec) log(fix);
     ui();
   }
@@ -460,6 +542,7 @@
     if (storedPending) { if (confirm('Resume the previous stored route? (Cancel = discard it and start fresh)')) resume(); else wipe(); }
     await sensors();
     S.rec = true; recStart = Date.now(); last = null; kal.reset(); altRef = null; vPeak = 0;
+    if (liveId != null) { navigator.geolocation.clearWatch(liveId); liveId = null; }
     watchId = navigator.geolocation.watchPosition(onFix, err => status('GPS error: ' + err.message),
                                                   { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
     await keepAwake(true);
@@ -470,7 +553,7 @@
   function stop() {
     elBase = elapsed(); S.rec = false;
     if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null;
-    keepAwake(false); persist();
+    keepAwake(false); persist(); liveGPS();
     $('rec').classList.remove('on'); $('rec').textContent = '● START RECORDING';
     status(pts.length + ' points saved on this phone. Export, or START again to continue this route.');
     ui();
@@ -741,6 +824,14 @@
       x.save(); x.translate(e[0], e[1]); x.rotate(a); x.fillStyle = '#FFC800';
       x.beginPath(); x.moveTo(0, -16); x.lineTo(9, 9); x.lineTo(0, 4); x.lineTo(-9, 9); x.closePath(); x.fill(); x.restore();
     } else { x.fillStyle = '#fff'; x.beginPath(); x.arc(e[0], e[1], 7, 0, 7); x.fill(); }
+    // destination pin + crew pins (offline fallback)
+    const dot = (o, c, lab) => {
+      const q = toXY(o), s = proj(q[0], q[1], 0);
+      x.fillStyle = c; x.beginPath(); x.arc(s[0], s[1], 8, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
+      x.font = '700 14px sans-serif'; x.textAlign = 'left'; x.fillText(lab, s[0] + 12, s[1] + 5);
+    };
+    if (dest) dot(dest, '#E10600', dest.label);
+    for (const id in crew) dot(crew[id], crew[id].col, crew[id].cs);
     // north indicator + HUD
     x.save(); x.translate(W - 34, 34); x.rotate(-cam.rot); x.strokeStyle = '#E10600'; x.fillStyle = '#E10600'; x.lineWidth = 2;
     x.beginPath(); x.arc(0, 0, 18, 0, 7); x.stroke(); x.beginPath(); x.moveTo(0, -15); x.lineTo(6, 2); x.lineTo(-6, 2); x.fill(); x.restore();
@@ -748,6 +839,420 @@
     x.fillText({ holo: '3D HOLO', follow: 'FOLLOW · HEADING UP', top: '2D TOP · NORTH UP' }[S.view], 12, 24);
     x.fillStyle = '#565C68'; x.font = '14px sans-serif'; x.fillText('GRID ' + shortDist(gs) + ' · ' + distTxt(dist), 12, H - 12);
   }
+
+  // ================= 3D BUILDING NAVIGATOR · MapLibre GL + OpenFreeMap =================
+  const FOG_KEY = 'germanese_apex_fog_v1', XPREF = 'germanese_apex_xprefs_v1', FOG_G = 0.0003;
+  const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+  const CDN = { glJs: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js', glCss: 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
+                mqtt: 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js' };
+  const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+  const VIEW_TAG = { holo: '3D HOLO', follow: 'FOLLOW · HEADING UP', top: '2D TOP · NORTH UP' };
+  const EMPTY = () => ({ type: 'FeatureCollection', features: [] });
+  const loadJS = src => new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    const t = setTimeout(() => no(new Error('timeout')), 12000);
+    s.onload = () => { clearTimeout(t); ok(); }; s.onerror = () => { clearTimeout(t); no(new Error('load')); };
+    document.head.appendChild(s);
+  });
+  let cssLoaded = false;
+  const loadCSS = href => { if (cssLoaded) return; cssLoaded = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
+  const card = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((d % 360) + 360) % 360) / 45) % 8];
+  const myHdg = () => (last && last.hdg != null && last.v > 1) ? last.hdg / rad
+                    : (compass != null && Date.now() - compassT < 3000) ? compass : (last && last.hdg != null ? last.hdg / rad : null);
+  const segDist = (p, a, b) => {   // metres from p to segment a-b ([lon,lat])
+    const kx = Math.cos(p.lat * rad) * R * rad, ky = R * rad;
+    const ax = (a[0] - p.lon) * kx, ay = (a[1] - p.lat) * ky, dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky, L = dx * dx + dy * dy;
+    const t = L ? clamp(-(ax * dx + ay * dy) / L, 0, 1) : 0; return Math.hypot(ax + dx * t, ay + dy * t);
+  };
+
+  const X = { glWant: true, fog: false, room: '', cs: '' };
+  try { Object.assign(X, JSON.parse(localStorage.getItem(XPREF) || '{}')); } catch (e) {}
+  const saveX = () => { try { localStorage.setItem(XPREF, JSON.stringify(X)); } catch (e) {} };
+
+  // ---------- fog-of-war explorer mask (visited ~33 m cells, persisted) ----------
+  const fog = new Map(); let fogDirty = false, fogNeed = true, fogT = 0;
+  try { for (const k of JSON.parse(localStorage.getItem(FOG_KEY) || '[]')) { const [a, o] = k.split(':').map(Number); fog.set(k, [o * FOG_G, a * FOG_G]); } } catch (e) {}
+  function fogAdd(la, lo) {
+    const a = Math.round(la / FOG_G), o = Math.round(lo / FOG_G), k = a + ':' + o;
+    if (fog.has(k)) return;
+    fog.set(k, [o * FOG_G, a * FOG_G]); fogDirty = fogNeed = true;
+    if (fog.size > 25000) fog.delete(fog.keys().next().value);
+  }
+  setInterval(() => { if (fogDirty) { fogDirty = false; try { localStorage.setItem(FOG_KEY, JSON.stringify([...fog.keys()])); } catch (e) {} } }, 10000);
+  function drawFog() {
+    const c = $('fog'), show = glOn && X.fog; c.style.display = show ? 'block' : 'none'; if (!show) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
+    x.fillStyle = 'rgba(2,4,7,.88)'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(0,229,255,.06)'; x.lineWidth = 1; x.beginPath();
+    for (let i = -h; i < w; i += 14) { x.moveTo(i, h); x.lineTo(i + h, 0); } x.stroke();
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.beginPath();
+    const dl = 45 / 111320;
+    for (const p of fog.values()) {
+      const s = gl.project(p); if (s.x < -90 || s.y < -90 || s.x > w + 90 || s.y > h + 90) continue;
+      const n = gl.project([p[0], p[1] + dl]), rr = clamp(Math.hypot(n.x - s.x, n.y - s.y), 2, 90);
+      x.moveTo(s.x + rr, s.y); x.arc(s.x, s.y, rr, 0, Math.PI * 2);
+    }
+    x.fill();
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(0,229,255,.6)'; x.font = '700 10px sans-serif'; x.textAlign = 'left';
+    x.fillText('FOG OF WAR · ' + fog.size + ' CELLS EXPLORED', 8, h - 8);
+  }
+
+  // ---------- MapLibre GL map ----------
+  let gl = null, glOn = false, glTok = 0, glKick = true, glUser = 0, glCamT = 0, glTrkT = 0, holoBrg = 0, meMk = null, meOn = false, destMk = null;
+  const crewMk = Object.create(null);
+  function mapMode(on) {
+    $('mapwrap').classList.toggle('gl', on); $('glBtn').classList.toggle('on', on); $('hud').style.display = on ? 'block' : 'none';
+    if (!on) $('fog').style.display = 'none';
+  }
+  function glOff(msg) {
+    glTok++;
+    try { gl && gl.remove(); } catch (e) {}
+    gl = null; glOn = false; meMk = destMk = null; meOn = false; for (const k in crewMk) delete crewMk[k];
+    mapMode(false); cam.ready = false; if (msg) status(msg);
+  }
+  async function glInit() {
+    if (gl || !X.glWant) return;
+    if (navigator.onLine === false) return status('No mobile signal — offline vector canvas map active.');
+    try { loadCSS(CDN.glCss); if (!window.maplibregl) await loadJS(CDN.glJs); }
+    catch (e) { return glOff('3D map library unreachable — offline vector canvas active.'); }
+    if (!window.maplibregl || gl || !X.glWant) return;
+    const tok = ++glTok, here = last || pts[pts.length - 1] || org;
+    mapMode(true);
+    let ok = false;
+    try {
+      gl = new maplibregl.Map({ container: 'gl', style: STYLE_URL, center: here ? [here.lon, here.lat] : [0, 25], zoom: here ? 16 : 1.6,
+                                pitch: here ? 55 : 0, maxPitch: 75, attributionControl: false, antialias: true });
+    } catch (e) { return glOff('WebGL unavailable — offline vector canvas active.'); }
+    gl.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+    setTimeout(() => { if (!ok && tok === glTok) glOff('3D map tiles timed out (weak signal) — offline vector canvas active.'); }, 15000);
+    gl.on('load', () => {
+      if (tok !== glTok) return; ok = true;
+      try { glSetup(); glOn = true; glKick = true; status('3D BUILDINGS online · OpenFreeMap vector tiles. Tap the map to pin a destination.'); }
+      catch (e) { glOff('3D map setup failed — offline vector canvas active.'); }
+    });
+    gl.on('error', e => {
+      if (ok || tok !== glTok) return;   // tile errors after load are ignored
+      const m = String(e && e.error && e.error.message || '');
+      if (/style|fetch|network/i.test(m)) glOff('3D map style unreachable — offline vector canvas active.');
+    });
+  }
+  function glSetup() {
+    const st = gl.getStyle(), srcId = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || 'openmaptiles';
+    let before;
+    for (const l of st.layers) {
+      if (l['source-layer'] === 'building' || l.type === 'fill-extrusion') gl.setLayoutProperty(l.id, 'visibility', 'none');
+      if (!before && l.type === 'symbol') before = l.id;
+    }
+    gl.addLayer({ id: 'bld3d', type: 'fill-extrusion', source: srcId, 'source-layer': 'building', minzoom: 13, paint: {
+      'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6], 0, '#0b1f2b', 25, '#0f3a52', 60, '#0a7f99', 150, '#00E5FF'],
+      'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.6, ['coalesce', ['get', 'render_height'], 6]],
+      'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.6, ['coalesce', ['get', 'render_min_height'], 0]],
+      'fill-extrusion-opacity': 0.85, 'fill-extrusion-vertical-gradient': true } }, before);
+    for (const id of ['trk', 'nav', 'crew']) gl.addSource(id, { type: 'geojson', data: EMPTY() });
+    const rl = { 'line-cap': 'round', 'line-join': 'round' };
+    gl.addLayer({ id: 'crew-l', type: 'line', source: 'crew', layout: rl, paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-opacity': 0.8, 'line-dasharray': [2, 1.5] } });
+    gl.addLayer({ id: 'nav-glow', type: 'line', source: 'nav', layout: rl, paint: { 'line-color': '#00E5FF', 'line-width': 14, 'line-opacity': 0.18, 'line-blur': 6 } });
+    gl.addLayer({ id: 'nav-l', type: 'line', source: 'nav', layout: rl, paint: { 'line-color': '#00E5FF', 'line-width': 5, 'line-opacity': 0.9 } });
+    gl.addLayer({ id: 'trk-glow', type: 'line', source: 'trk', layout: rl, paint: { 'line-color': '#FFC800', 'line-width': 12, 'line-opacity': 0.22, 'line-blur': 6 } });
+    gl.addLayer({ id: 'trk-l', type: 'line', source: 'trk', layout: rl, paint: { 'line-color': ['get', 'c'], 'line-width': 4 } });
+    const me = document.createElement('div'); me.className = 'mk-me';
+    meMk = new maplibregl.Marker({ element: me, rotationAlignment: 'map', pitchAlignment: 'map' });
+    gl.on('click', e => {
+      const t = e.originalEvent && e.originalEvent.target;
+      if (t && t.closest && t.closest('.maplibregl-marker')) return;
+      setDest(e.lngLat.lat, e.lngLat.lng, 'PIN');
+    });
+    const touch = e => { if (e.originalEvent) glUser = Date.now(); };
+    ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach(ev => gl.on(ev, touch));
+    gl.on('render', () => { fogNeed = true; });
+    glTrk(); glNav(); glDest(); glCrew();
+  }
+  function glTrk() {
+    if (!gl || !gl.getSource('trk')) return;
+    const M = mapPts(), P = M.P, F = []; let cur = null, co = null;
+    for (let i = 1; i < P.length; i++) {
+      const p = P[i], c = (p.mode === 'drive' && p.gy < -0.3) ? '#E10600' : `hsl(${48 + Math.round(clamp(p.kmh / M.vm, 0, 1) * 10) / 10 * 137},100%,55%)`;
+      if (c !== cur) { co = [[P[i - 1].lon, P[i - 1].lat]]; F.push({ type: 'Feature', properties: { c }, geometry: { type: 'LineString', coordinates: co } }); cur = c; }
+      co.push([p.lon, p.lat]);
+    }
+    gl.getSource('trk').setData({ type: 'FeatureCollection', features: F });
+  }
+  function glNav() {
+    if (!gl || !gl.getSource('nav')) return;
+    let c = [];
+    if (dest && nav) c = nav.coords.length > 1 ? nav.coords : (last ? [[last.lon, last.lat], [dest.lon, dest.lat]] : []);
+    gl.getSource('nav').setData(c.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } } : EMPTY());
+  }
+  function glDest() {
+    if (!gl || !window.maplibregl) return;
+    if (!dest) { if (destMk) destMk.remove(); destMk = null; return; }
+    if (!destMk) { const el = document.createElement('div'); el.className = 'mk-dest'; el.innerHTML = '<i></i>'; destMk = new maplibregl.Marker({ element: el, anchor: 'bottom' }); }
+    destMk.setLngLat([dest.lon, dest.lat]).addTo(gl);
+  }
+  function glCrew() {
+    if (!gl || !gl.getSource('crew')) return;
+    const F = [], now = Date.now();
+    for (const id in crewMk) if (!crew[id]) { crewMk[id].remove(); delete crewMk[id]; }
+    for (const id in crew) {
+      const c = crew[id];
+      if (c.trail.length > 1) F.push({ type: 'Feature', properties: { c: c.col }, geometry: { type: 'LineString', coordinates: c.trail.map(p => [p.lon, p.lat]) } });
+      let mk = crewMk[id];
+      if (!mk) {
+        const el = document.createElement('div'); el.className = 'mk-crew'; el.style.setProperty('--c', c.col); el.innerHTML = '<b></b><span></span>';
+        el.addEventListener('click', ev => { ev.stopPropagation(); crewSel = id; crewUI(); glCrew(); });
+        mk = crewMk[id] = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -9] }).setLngLat([c.lon, c.lat]).addTo(gl);
+      }
+      mk.setLngLat([c.lon, c.lat]);
+      const el = mk.getElement();
+      el.querySelector('span').textContent = c.cs + (c.spd > 1 ? ' · ' + Math.round(spdU(c.spd * 3.6)) : '');
+      el.classList.toggle('stale', now - c.seen > 20000); el.classList.toggle('sel', id === crewSel);
+    }
+    gl.getSource('crew').setData({ type: 'FeatureCollection', features: F });
+  }
+  function glCamera(me) {
+    $('hud').textContent = VIEW_TAG[S.view] + ' · 3D BUILDINGS' + (X.fog ? ' · FOG' : '') + (dest ? ' · PIN SET' : '');
+    if (!me || (!glKick && Date.now() - glUser < 12000)) return;
+    const kick = glKick, c = [me.lon, me.lat]; glKick = false;
+    if (S.view === 'follow') {
+      const sp = last ? last.v : 0, h = myHdg();
+      gl.easeTo({ center: c, bearing: h == null ? gl.getBearing() : h, pitch: 60, zoom: clamp(17.6 - Math.log2(1 + sp / 5), 14.5, 17.8),
+                  offset: [0, gl.getContainer().clientHeight * 0.22], duration: 950, easing: t => t });
+    } else if (S.view === 'holo') {
+      holoBrg = kick ? gl.getBearing() : (holoBrg + 5) % 360;
+      gl.easeTo({ center: c, bearing: holoBrg, pitch: 55, zoom: kick ? 16.3 : gl.getZoom(), duration: 1000, easing: t => t });
+    } else if (kick && pts.length > 1) {
+      let w = me.lon, e = me.lon, s = me.lat, n = me.lat;
+      for (const p of mapPts().P) { w = Math.min(w, p.lon); e = Math.max(e, p.lon); s = Math.min(s, p.lat); n = Math.max(n, p.lat); }
+      gl.fitBounds([[w, s], [e, n]], { padding: 40, bearing: 0, pitch: 0, duration: 900, maxZoom: 17.5 });
+    } else if (kick || !gl.getBounds().contains(c)) {
+      gl.easeTo({ center: c, bearing: 0, pitch: 0, zoom: kick ? 16 : gl.getZoom(), duration: 900 });
+    }
+  }
+  function glTick(ts) {
+    const me = last || pts[pts.length - 1];
+    if (me && meMk) {
+      meMk.setLngLat([me.lon, me.lat]); if (!meOn) { meMk.addTo(gl); meOn = true; }
+      const h = myHdg(); meMk.setRotation(h == null ? 0 : h);
+    }
+    if (mapCache === null && ts - glTrkT > 1000) { glTrkT = ts; glTrk(); }
+    if (X.fog && fogNeed && ts - fogT > 90) { fogNeed = false; fogT = ts; drawFog(); }
+    if (ts - glCamT > 1000) { glCamT = ts; glCamera(me); }
+  }
+
+  // ---------- tap-to-pin + turn-by-turn navigation ----------
+  let dest = null, nav = null, navBusy = false, navT = 0, navStep = 1;
+  const manGlyph = s => s.type === 'arrive' ? '◎' : (s.type === 'roundabout' || s.type === 'rotary') ? '↻'
+    : ({ uturn: '↶', 'sharp left': '↙', left: '↰', 'slight left': '↖', straight: '↑', 'slight right': '↗', right: '↱', 'sharp right': '↘' }[s.mod] || '↑');
+  const manTxt = s => {
+    const on = s.name ? ' ONTO ' + s.name.toUpperCase() : '', m = s.mod.toUpperCase();
+    if (s.type === 'arrive') return 'ARRIVE AT ' + (dest ? dest.label : 'PIN');
+    if (s.type === 'roundabout' || s.type === 'rotary') return 'ROUNDABOUT' + (s.exit ? ' · EXIT ' + s.exit : '') + on;
+    if (m === 'UTURN') return 'U-TURN' + on;
+    if (!m || m === 'STRAIGHT') return 'CONTINUE' + on;
+    const v = { merge: 'MERGE', fork: 'KEEP', 'on ramp': 'TAKE RAMP', 'off ramp': 'EXIT', 'end of road': 'TURN' }[s.type] || (m.startsWith('SLIGHT') ? 'BEAR' : 'TURN');
+    return v + ' ' + m.replace('SLIGHT ', '') + on;
+  };
+  function setDest(lat, lon, label) {
+    dest = { lat, lon, label: String(label || 'PIN').toUpperCase() }; nav = null; navStep = 1;
+    glDest(); glNav(); liveGPS(); route(); navTick();
+    status('Destination pinned · ' + dest.label + (last ? ' — routing…' : ' — waiting for GPS fix…'));
+  }
+  function clearDest() { dest = nav = null; glDest(); glNav(); liveGPS(); navTick(); status('Destination cleared.'); }
+  async function route() {
+    if (!dest || !last || navBusy) return;
+    navBusy = true; navT = Date.now();
+    const base = S.mode === 'flight' ? null : S.mode === 'run' ? 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/'
+                                                             : 'https://router.project-osrm.org/route/v1/driving/';
+    let got = null;
+    if (base && navigator.onLine !== false) {
+      try {
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), 9000);
+        const r = await fetch(`${base}${last.lon.toFixed(6)},${last.lat.toFixed(6)};${dest.lon.toFixed(6)},${dest.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true`,
+                              { signal: ac.signal });
+        clearTimeout(t);
+        const j = await r.json(), rt = j && j.code === 'Ok' && j.routes && j.routes[0];
+        if (rt && dest) got = { src: S.mode === 'run' ? 'OSRM FOOT' : 'OSRM', coords: rt.geometry.coordinates, dist: rt.distance, dur: rt.duration,
+          steps: rt.legs[0].steps.map(s => ({ lat: s.maneuver.location[1], lon: s.maneuver.location[0], type: s.maneuver.type, mod: s.maneuver.modifier || '',
+                                              exit: s.maneuver.exit, name: s.name || s.ref || '', dist: s.distance })) };
+      } catch (e) {}
+    }
+    navBusy = false;
+    if (!dest) return;
+    nav = got || { src: 'DIRECT', coords: [], steps: [] }; navStep = 1;
+    glNav(); navTick();
+  }
+  function navTick() {
+    $('navCard').classList.toggle('on', !!dest);
+    if (!dest) return;
+    const G = $('navG');
+    if (!last) { $('navTxt').textContent = 'WAITING FOR GPS FIX'; $('navSub').textContent = dest.label; G.textContent = '…'; G.style.transform = ''; return; }
+    if (!nav && !navBusy) route();
+    const dd = metres(last, dest), brg = (course(last, dest) / rad + 360) % 360;
+    let txt, sub, g = '▲', rot = 0;
+    if (dd < 15) { txt = 'ARRIVED · ' + dest.label; sub = 'WITHIN ' + shortDist(dd); g = '✓'; }
+    else if (nav && nav.steps.length > 1) {
+      while (navStep < nav.steps.length - 1 && metres(last, nav.steps[navStep]) < 20) navStep++;
+      const s = nav.steps[navStep], nd = metres(last, s);
+      let rem = nd; for (let i = navStep; i < nav.steps.length; i++) rem += nav.steps[i].dist;
+      txt = 'IN ' + shortDist(nd) + ' · ' + manTxt(s); g = manGlyph(s);
+      sub = shortDist(rem) + ' TO GO · ' + nav.src + (nav.dist ? ' · ETA ' + Math.max(1, Math.round(nav.dur * rem / nav.dist / 60)) + ' MIN' : '');
+      let off = Infinity;
+      for (let i = 1; i < nav.coords.length; i++) off = Math.min(off, segDist(last, nav.coords[i - 1], nav.coords[i]));
+      if (off > 60 && last.acc < 40) { sub = 'OFF ROUTE · REROUTING…'; if (Date.now() - navT > 20000) route(); }
+    } else {
+      txt = 'HEAD ' + card(brg) + ' · ' + Math.round(brg) + '° · ' + shortDist(dd);
+      sub = 'DIRECT BEARING · ' + (navBusy ? 'ROUTING…' : S.mode === 'flight' ? 'FLIGHT NAV' : 'NO ROUTE / NO SIGNAL') + ' · ' + headingNow().src;
+      rot = brg - headingNow().h; glNav();
+    }
+    $('navTxt').textContent = txt; $('navSub').textContent = sub; G.textContent = g; G.style.transform = 'rotate(' + rot + 'deg)';
+  }
+
+  // offline canvas: tap-to-pin in 2D TOP
+  $('map').addEventListener('click', e => {
+    if (S.view !== 'top' || !org || !cam.ready || pts.length < 2) return status('Offline map: switch to 2D TOP (with a route) to tap-pin a destination.');
+    const cv = $('map'), r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) * cv.width / r.width, sy = (e.clientY - r.top) * cv.height / r.height;
+    const rx = (sx - cv.width / 2) / cam.scale, ry = (cv.height * cam.cy - sy) / cam.scale, cr = Math.cos(cam.rot), sr = Math.sin(cam.rot);
+    const dx = rx * cr + ry * sr + cam.x, dy = -rx * sr + ry * cr + cam.y;
+    setDest(org.lat + dy / R / rad, org.lon + dx / (R * Math.cos(org.lat * rad)) / rad, 'PIN');
+  });
+
+  // ---------- live GPS outside recording (crew link / navigation) ----------
+  let liveId = null;
+  function liveGPS() {
+    if (!('geolocation' in navigator)) return;
+    const need = !S.rec && (mq || dest);
+    if (need && liveId == null && watchId == null)
+      liveId = navigator.geolocation.watchPosition(onFix, err => status('GPS error: ' + err.message), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    else if (!need && liveId != null) { navigator.geolocation.clearWatch(liveId); liveId = null; }
+  }
+
+  // ================= CREW LINK · encrypted MQTT beacons =================
+  const crew = Object.create(null);
+  const COLS = ['#00E5FF', '#2BFF88', '#FF5BD6', '#FF8A00', '#B388FF', '#7CFFEA', '#FFE066', '#FF4D4D'];
+  let mq = null, mqOk = false, crewKey = null, crewTopic = '', crewSel = null, crewOpen = false, beaconT = 0, colN = 0, lastListHtml = '';
+  const crewId = (() => { const a = crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(6)) : [1, 2, 3, 4, 5, 6].map(() => Math.random() * 256);
+                          return 'g' + Array.from(a, b => (b | 0).toString(16).padStart(2, '0')).join(''); })();
+  const crewMsg = s => { $('crewMsg').textContent = s; };
+  const toB64 = u => { let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
+  const fromB64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+  async function crewKeys(room) {
+    const enc = new TextEncoder(), base = await crypto.subtle.importKey('raw', enc.encode(room), 'PBKDF2', false, ['deriveKey']);
+    crewKey = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('germanese-crew-link-v1'), iterations: 150000, hash: 'SHA-256' },
+                                            base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('germanese-topic|' + room)));
+    crewTopic = 'germanese/crew/v1/' + Array.from(h.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function seal(obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, crewKey, new TextEncoder().encode(JSON.stringify(obj))));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return toB64(out);
+  }
+  async function unseal(txt) {
+    const u = fromB64(txt), pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, crewKey, u.slice(12));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  async function crewConnect() {
+    const room = $('room').value.trim().toUpperCase(), cs = $('callsign').value.trim().toUpperCase().slice(0, 16);
+    if (room.length < 6) return crewMsg('Room code needs 6+ characters (longer and less guessable = more private).');
+    if (!cs) return crewMsg('Enter a callsign so your crew knows who you are.');
+    if (!(window.crypto && crypto.subtle)) return crewMsg('Encryption needs an https:// page (GitHub Pages works).');
+    X.room = room; X.cs = cs; saveX();
+    crewMsg('Loading MQTT client…');
+    try { if (!window.mqtt) await loadJS(CDN.mqtt); } catch (e) { return crewMsg('No signal — CREW LINK needs mobile data.'); }
+    if (!window.mqtt) return crewMsg('MQTT client failed to load.');
+    await crewKeys(room);
+    const will = await seal({ id: crewId, bye: 1 });
+    await sensors();
+    mq = mqtt.connect(BROKER, { clientId: crewId + '_' + Date.now().toString(36), clean: true, keepalive: 30, reconnectPeriod: 4000,
+                                connectTimeout: 10000, will: { topic: crewTopic + '/' + crewId, payload: will, qos: 0, retain: false } });
+    const me = mq;
+    mq.on('connect', () => { if (mq !== me) return; mqOk = true; mq.subscribe(crewTopic + '/+'); crewMsg('LINKED · ' + room + ' as ' + cs + ' · AES-256-GCM'); beacon(true); crewUI(); });
+    mq.on('reconnect', () => { if (mq === me) crewMsg('Reconnecting to crew relay…'); });
+    mq.on('offline', () => { if (mq === me) { mqOk = false; crewMsg('Relay offline — will retry when signal returns.'); } });
+    mq.on('error', e => { if (mq === me) crewMsg('Relay error: ' + (e && e.message || e)); });
+    mq.on('message', async (topic, payload) => {
+      if (mq !== me || topic.endsWith('/' + crewId)) return;
+      let m; try { m = await unseal(payload.toString()); } catch (e) { return; }
+      if (!m || typeof m.id !== 'string' || !/^g[0-9a-f]{12}$/.test(m.id) || m.id === crewId) return;
+      if (m.bye) { delete crew[m.id]; if (crewSel === m.id) crewSel = null; glCrew(); crewUI(); return; }
+      const lat = +m.lat, lon = +m.lon;
+      if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+      const c = crew[m.id] || (crew[m.id] = { id: m.id, col: COLS[colN++ % COLS.length], trail: [] });
+      Object.assign(c, { cs: String(m.cs || '?').slice(0, 16), lat, lon, spd: +m.spd || 0, hdg: m.hdg == null ? null : +m.hdg,
+                         mode: ['drive', 'run', 'flight'].includes(m.mode) ? m.mode : 'drive', acc: +m.acc || 0, seen: Date.now() });
+      const lt = c.trail[c.trail.length - 1];
+      if (!lt || metres(lt, c) > 3) { c.trail.push({ lat, lon }); if (c.trail.length > 400) c.trail.shift(); }
+      if (!crewSel) crewSel = m.id;
+      glCrew(); crewUI();
+    });
+    liveGPS(); crewUI();
+  }
+  async function crewDisconnect() {
+    const c = mq; mq = null; mqOk = false;
+    if (c) {
+      try { if (crewKey) c.publish(crewTopic + '/' + crewId, await seal({ id: crewId, bye: 1 })); } catch (e) {}
+      setTimeout(() => { try { c.end(true); } catch (e) {} }, 400);
+    }
+    for (const k in crew) delete crew[k];
+    crewSel = null; glCrew(); liveGPS(); crewMsg('Crew link closed. Your location is no longer shared.'); crewUI();
+  }
+  async function beacon(force) {
+    if (!mq || !mqOk || !last || !crewKey) return;
+    const now = Date.now(); if (!force && now - beaconT < (last.v > 2 ? 2000 : 4000)) return;
+    beaconT = now;
+    const h = myHdg();
+    try {
+      mq.publish(crewTopic + '/' + crewId, await seal({ id: crewId, cs: X.cs, lat: +last.lat.toFixed(6), lon: +last.lon.toFixed(6), spd: +last.v.toFixed(1),
+                                                       hdg: h == null ? null : Math.round(h), mode: S.mode, acc: Math.round(last.acc), t: now }), { qos: 0 });
+    } catch (e) {}
+  }
+  function crewUI() {
+    const now = Date.now(), ids = Object.keys(crew);
+    $('crewBtn').textContent = '⌖ CREW LINK' + (mq ? ' · ' + (mqOk ? 'LIVE' : '…') + ' · ' + ids.length + ' CREW' : '');
+    $('crewGo').textContent = mq ? 'DISCONNECT · STOP SHARING' : 'CONNECT & SHARE LOCATION';
+    if (!crewOpen) return;
+    const html = ids.map(id => {
+      const c = crew[id], d = last ? shortDist(metres(last, c)) : '--', age = Math.round((now - c.seen) / 1000);
+      return `<button data-id="${esc(id)}" class="${id === crewSel ? 'on' : ''}"><b style="background:${c.col}"></b>${esc(c.cs)}<i>${d} · ${MODE_TAG[c.mode]} · ${age}s</i></button>`;
+    }).join('') || `<div class="meta">${mq ? 'No crew beacons yet — share the room code with your crew.' : 'Not connected.'}</div>`;
+    if (html !== lastListHtml) { $('crewList').innerHTML = html; lastListHtml = html; }
+    const f = crewSel && crew[crewSel];
+    $('fName').textContent = f ? f.cs : '--';
+    if (f && last) {
+      const d = metres(last, f), b = (course(last, f) / rad + 360) % 360, err = Math.round((last.acc || 0) + (f.acc || 0));
+      $('fDist').textContent = (S.imperial ? shortDist(d) : d < 1000 ? d.toFixed(d < 100 ? 1 : 0) + ' m' : (d / 1000).toFixed(2) + ' km') + (err ? ' ±' + err : '');
+      $('fBrg').textContent = Math.round(b) + '° ' + card(b) + ' · ' + Math.round(spdU(f.spd * 3.6)) + ' ' + spdL().toLowerCase() + ' · ' + Math.round((now - f.seen) / 1000) + 's';
+    } else { $('fDist').textContent = f ? 'NO GPS FIX' : '--'; $('fBrg').textContent = '--'; }
+  }
+  function drawFinder() {
+    const c = $('finder'), x = c.getContext('2d'), W = c.width, m = W / 2, r = W * 0.44, f = crewSel && crew[crewSel], hn = headingNow();
+    x.clearRect(0, 0, W, W); x.lineWidth = 3; x.strokeStyle = '#123a22'; x.beginPath(); x.arc(m, m, r, 0, 7); x.stroke();
+    const nt = -hn.h * rad - Math.PI / 2; x.fillStyle = '#E10600'; x.font = '700 22px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('N', m + Math.cos(nt) * (r - 18), m + Math.sin(nt) * (r - 18));
+    if (!f || !last) { x.fillStyle = '#565C68'; x.font = '18px sans-serif'; x.fillText(!f ? 'NO TARGET' : 'NO GPS FIX', m, m); return; }
+    const d = metres(last, f), t = performance.now();
+    if (d < 30) {   // close-range sonar pulse
+      const p = (t / 900) % 1; x.strokeStyle = f.col; x.globalAlpha = 1 - p; x.lineWidth = 4; x.beginPath(); x.arc(m, m, r * p, 0, 7); x.stroke(); x.globalAlpha = 1;
+    }
+    if (d < 6) { x.fillStyle = '#2BFF88'; x.font = '700 30px sans-serif'; x.fillText('HERE', m, m); return; }
+    x.save(); x.translate(m, m); x.rotate((course(last, f) / rad - hn.h) * rad);
+    x.fillStyle = f.col; x.globalAlpha = 0.2; x.beginPath(); x.moveTo(0, -r * 0.92); x.lineTo(r * 0.5, r * 0.45); x.lineTo(-r * 0.5, r * 0.45); x.fill();
+    x.globalAlpha = 1; x.beginPath(); x.moveTo(0, -r * 0.8); x.lineTo(r * 0.36, r * 0.4); x.lineTo(0, r * 0.18); x.lineTo(-r * 0.36, r * 0.4); x.closePath(); x.fill();
+    x.restore();
+    x.fillStyle = '#F5F7FA'; x.font = '700 18px sans-serif'; x.fillText(d < 30 ? 'CLOSE · LOOK AROUND' : hn.src, m, W - 12);
+  }
+
+  // ---------- 1 Hz housekeeping ----------
+  setInterval(() => {
+    const now = Date.now();
+    for (const id in crew) if (now - crew[id].seen > 120000) { delete crew[id]; if (crewSel === id) crewSel = null; }
+    navTick(); beacon(false);
+    if (glOn) glCrew();
+    crewUI();
+  }, 1000);
 
   // ---------------- render loop ----------------
   let lastDraw = 0;
@@ -758,7 +1263,8 @@
     if (S.mode === 'drive') { drawG(); drawBump(); }
     else if (S.mode === 'flight') drawHorizon();
     else if (retraceOn) drawArrow();
-    drawMap(ts);
+    if (glOn) glTick(ts); else drawMap(ts);
+    if (crewOpen) drawFinder();
   }
 
   // ---------------- wiring ----------------
@@ -770,7 +1276,7 @@
     ui();
   }
   function setUnits(imp) { S.imperial = imp; $('uKm').classList.toggle('on', !imp); $('uMi').classList.toggle('on', imp); savePrefs(); ui(); }
-  function setView(v) { S.view = v; document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); savePrefs(); }
+  function setView(v) { S.view = v; glKick = true; glUser = 0; document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); savePrefs(); }
 
   document.querySelectorAll('.modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
@@ -807,6 +1313,32 @@
   }
   setMode(S.mode); setUnits(S.imperial); setView(S.view);
   setInterval(() => { if (!stealth) ui(); }, 150);
+
+  // ---------- navigator + crew link wiring ----------
+  $('glBtn').onclick = () => {
+    X.glWant = !gl; saveX();
+    if (X.glWant) { status('Loading 3D building map…'); glInit(); } else glOff('3D map off — offline vector canvas active.');
+  };
+  $('fogBtn').onclick = () => {
+    X.fog = !X.fog; saveX(); $('fogBtn').classList.toggle('on', X.fog); fogNeed = true;
+    if (!X.fog) $('fog').style.display = 'none'; else if (!glOn) status('Fog of War renders on the 3D building map (needs signal).');
+  };
+  $('navX').onclick = clearDest;
+  $('crewBtn').onclick = () => { crewOpen = !crewOpen; $('crewP').classList.toggle('on', crewOpen); lastListHtml = ''; crewUI(); };
+  $('crewGo').onclick = () => mq ? crewDisconnect() : crewConnect();
+  $('crewList').onclick = e => { const b = e.target.closest('button[data-id]'); if (b && crew[b.dataset.id]) { crewSel = b.dataset.id; crewUI(); glCrew(); } };
+  $('fRoute').onclick = () => { const f = crewSel && crew[crewSel]; if (f) setDest(f.lat, f.lon, f.cs); else crewMsg('Select a crew member first.'); };
+  $('fCenter').onclick = () => {
+    const f = crewSel && crew[crewSel]; if (!f) return crewMsg('Select a crew member first.');
+    if (glOn) { glUser = Date.now(); gl.flyTo({ center: [f.lon, f.lat], zoom: 18, pitch: 60, duration: 1200 }); }
+    else crewMsg('CENTER needs the 3D map — the offline canvas shows crew pins on your route.');
+  };
+  $('room').value = X.room || ''; $('callsign').value = X.cs || '';
+  $('fogBtn').classList.toggle('on', !!X.fog);
+  mapMode(false);
+  if (X.glWant) glInit();
+  window.addEventListener('online', () => { if (X.glWant && !gl) glInit(); });
+  window.addEventListener('pagehide', () => { if (mq) try { mq.end(true); } catch (e) {} });
   requestAnimationFrame(loop);
 })();
 </script>
