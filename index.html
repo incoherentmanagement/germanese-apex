@@ -36,8 +36,8 @@
   .chip.red { color:var(--rd); border-color:#4a0b08; }
   .seg { display:flex; }
   .seg .chip + .chip { border-left:none; }
-  .modes { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:0; margin-bottom:8px; border:1px solid var(--gd); }
-  .modes button { height:40px; background:transparent; border:none; color:var(--gd); font-weight:700; font-size:13px; letter-spacing:.12em; }
+  .modes { display:grid; grid-template-columns:1fr 1.4fr 1.05fr 1.1fr .8fr; gap:0; margin-bottom:8px; border:1px solid var(--gd); }
+  .modes button { height:40px; background:transparent; border:none; color:var(--gd); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 2px; white-space:nowrap; }
   .modes button + button { border-left:1px solid #3a3000; }
   .modes button.on { background:var(--gd); color:var(--bg); }
   .hero { text-align:center; margin:2px 0 6px; position:relative; }
@@ -180,6 +180,28 @@
   #navFoot b { font-size:20px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   #navExit { flex:none; width:78px; background:#2a0806; color:var(--wh); border:1px solid var(--rd); font-weight:700; font-size:12px; letter-spacing:.1em; border-radius:0; }
   .fbtns button { height:34px; background:var(--pan); color:var(--gn); border:1px solid var(--gn); font-weight:700; font-size:11px; letter-spacing:.08em; border-radius:0; }
+  /* ---- MARINE ---- */
+  .tool.mob { height:58px; color:var(--wh); background:#3a0402; border:2px solid var(--rd); font-size:17px; letter-spacing:.14em; }
+  .tool.mob.on { animation:pulse 1s infinite; background:#5a0300; }
+  .tool.anc { color:var(--cy); border-color:var(--cy); }
+  .tool.anc.on { color:var(--bg); background:var(--cy); }
+  #mobc, #anc { width:50%; height:auto; aspect-ratio:1; flex:1; min-width:0; }
+  #alarm { position:fixed; inset:0; z-index:1000; pointer-events:none; display:none; border:8px solid var(--rd); animation:alarmF .5s steps(2) infinite; }
+  #alarm.on { display:block; }
+  #alarm b { position:absolute; left:0; right:0; top:calc(env(safe-area-inset-top) + 14px); text-align:center; font-size:22px; letter-spacing:.14em;
+             color:#fff; background:rgba(225,6,0,.92); padding:10px 0; }
+  @keyframes alarmF { 0% { border-color:var(--rd); background:rgba(225,6,0,.16); } 100% { border-color:#300; background:transparent; } }
+  /* ---- 4x4 ---- */
+  #incl { height:auto; aspect-ratio:720/380; margin-bottom:6px; }
+  #tipW { display:none; margin-bottom:6px; padding:12px 0; text-align:center; font-weight:700; font-size:22px; letter-spacing:.16em; color:#fff;
+          background:#E10600; border:2px solid #ff4d4d; animation:tipF .45s steps(2) infinite; }
+  #tipW.on { display:block; }
+  @keyframes tipF { 0% { background:#E10600; } 100% { background:#4a0200; } }
+  /* ---- stops + sparkline ---- */
+  .mk-stop { width:24px; height:24px; border-radius:50%; background:var(--cy); color:var(--bg); border:2px solid #fff; font:700 12px/20px sans-serif;
+             text-align:center; box-shadow:0 0 12px var(--cy); }
+  #stopBtn.on { color:var(--bg); background:var(--cy); border-color:var(--cy); }
+  #spark { height:auto; aspect-ratio:720/110; margin-top:6px; }
 </style>
 </head>
 <body>
@@ -195,7 +217,7 @@
 </div>
 
 <div class="modes">
-  <button data-m="drive">DRIVE</button><button data-m="run">RUN &amp; HIKE</button><button data-m="flight">FLIGHT</button>
+  <button data-m="drive">DRIVE</button><button data-m="run">RUN &amp; HIKE</button><button data-m="flight">FLIGHT</button><button data-m="marine">MARINE</button><button data-m="offroad">4×4</button>
 </div>
 
 <div class="hero"><b id="big">0</b><span id="bigU">KM/H</span><em id="gpsTag">GPS -- · 0 PTS · IMU --</em></div>
@@ -255,6 +277,43 @@
   <button class="tool zero">ZERO LEVEL (CALIBRATE MOUNT)</button>
 </section>
 
+<!-- ===== MARINE ===== -->
+<section class="panel" id="p-marine">
+  <div class="grid">
+    <div class="cell"><i>COG °</i><b id="mCog">--</b></div>
+    <div class="cell"><i>DISTANCE</i><b id="mDist">0.00 NM</b></div>
+    <div class="cell"><i>MAX SOG</i><b id="mMax">0.0 kt</b></div>
+    <div class="cell hot"><i>WAVE G · LIVE</i><b id="mWave">0.00</b></div>
+    <div class="cell hot"><i>PEAK WAVE G</i><b id="mPeak">0.00</b></div>
+    <div class="cell"><i>TIME</i><b id="mDur">0:00</b></div>
+  </div>
+  <button class="tool mob" id="mobBtn">⚑ MOB · MAN OVERBOARD</button>
+  <button class="tool anc" id="ancBtn">⚓ ANCHOR WATCH · OFF</button>
+  <div class="row">
+    <canvas id="mobc" width="300" height="300"></canvas>
+    <canvas id="anc" width="300" height="300"></canvas>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px">
+    <div class="cell hot"><i>MOB · BRG / DIST</i><b id="mMob" style="font-size:14px">--</b></div>
+    <div class="cell"><i>ANCHOR DRIFT · 30 m</i><b id="mAnc" style="font-size:14px">--</b></div>
+  </div>
+</section>
+
+<!-- ===== 4x4 ===== -->
+<section class="panel" id="p-offroad">
+  <div id="tipW">⚠ TIP-OVER CAUTION ⚠</div>
+  <canvas id="incl" width="720" height="380"></canvas>
+  <div class="grid">
+    <div class="cell"><i>PITCH</i><b id="oPitch">0.0°</b></div>
+    <div class="cell"><i>ROLL</i><b id="oRoll">0.0°</b></div>
+    <div class="cell"><i>GRADE (IMU)</i><b id="oGrade">0%</b></div>
+    <div class="cell"><i>TRAIL GRADE (GPS)</i><b id="oGps">--</b></div>
+    <div class="cell"><i>ALTITUDE</i><b id="oAlt">--</b></div>
+    <div class="cell hot"><i>MAX TILT</i><b id="oMax">0.0°</b></div>
+  </div>
+  <button class="tool zero">ZERO LEVEL (CALIBRATE MOUNT)</button>
+</section>
+
 <!-- ===== ROUTE MAP ===== -->
 <div class="maphead">
   <i>LIVE ROUTE</i>
@@ -287,9 +346,10 @@
   <div class="hud" id="hud"></div>
 </div>
 <div class="maptools">
-  <button class="chip" id="glBtn">3D BUILDINGS</button><button class="chip" id="fogBtn">FOG OF WAR</button>
+  <button class="chip" id="glBtn">3D BUILDINGS</button><button class="chip" id="fogBtn">FOG OF WAR</button><button class="chip" id="stopBtn">+ STOP</button>
   <i id="mapHint">TAP MAP TO PIN DESTINATION</i>
 </div>
+<canvas id="spark" width="720" height="110"></canvas>
 <div class="navcard" id="navCard">
   <div class="ng" id="navG">↑</div>
   <div class="nt"><b id="navTxt">--</b><em id="navSub">--</em></div>
@@ -330,17 +390,23 @@
   STEALTH DIM blacks the screen (OLED saving) while keeping it awake — double-tap to wake.<br>
   3D BUILDINGS uses free OpenFreeMap vector tiles (© OpenMapTiles © OpenStreetMap) and falls back to the offline canvas with no signal.
   Tap the map to pin a destination (offline canvas: in 2D TOP). Routing: OSRM (car) / FOSSGIS OSRM (foot), else direct bearing.
-  CREW LINK relays encrypted beacons through the free public HiveMQ broker — use a long, unusual room code.
+  CREW LINK relays encrypted beacons through the free public HiveMQ broker — use a long, unusual room code.<br>
+  MARINE shows SOG in knots, distance in NM, COG and wave-impact G; MOB pins your GPS position instantly and ANCHOR WATCH alarms past 30 m
+  (keep the page open; tap a button once so the browser allows the alarm sound). 4×4 shows live pitch/roll with a TIP-OVER CAUTION past 28°.
+  + STOP adds up to 8 via-points to the active route. The arrow glides at 60 FPS between GPS fixes using speed + heading dead-reckoning.
 </div>
 
 <div id="stealth"><div class="r">REC</div><div class="h">DOUBLE-TAP TO WAKE</div></div>
+<div id="alarm"><b id="alarmTxt">⚓ ANCHOR DRAG</b></div>
 
 <script>
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const KEY = 'germanese_apex_route_v2', PREF = 'germanese_apex_prefs_v2';
-  const MODE_TAG = { drive: 'DRIVE', run: 'RUN', flight: 'FLIGHT' };
+  const MODE_TAG = { drive: 'DRIVE', run: 'RUN', flight: 'FLIGHT', marine: 'MARINE', offroad: '4X4' };
+  const MODES = Object.keys(MODE_TAG);   // order = stored mode index (keeps old routes compatible)
+  const KTS = 1.943844, NM = 1852, TIP = 28, ANCHOR_R = 30;
   const R = 6371008.8, rad = Math.PI / 180;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const v3 = {
@@ -370,6 +436,26 @@
   let vs = 0, compass = null, compassT = 0, sensorsOn = false;
   // keep awake
   let wake = null, vid = null, stealth = false;
+  // marine
+  let mob = null, anchor = null, anchorOn = false, anchorAlarm = false, anchorDrift = 0, waveNow = 0, waveMax = 0;
+  try { const m = JSON.parse(localStorage.getItem('germanese_apex_mob_v1') || 'null'); if (m && isFinite(m.lat) && isFinite(m.lon)) mob = m; } catch (e) {}
+  // 4x4
+  let maxTilt = 0, gpsGrade = null, grRef = null, tipOn = false, tipBeepT = 0;
+  // live history for the elevation / speed sparkline + 60 FPS glide state
+  const hist = [];
+  const glide = { ok: false, lat: 0, lon: 0, h: 0, oN: 0, oE: 0, oT: 0 };
+  // audio alarms (WebAudio, unlocked on a user tap)
+  let actx = null;
+  const audioOn = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} };
+  function beep(f, d, vol) {
+    if (!actx) return;
+    try {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol || 0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.02);
+    } catch (e) {}
+  }
+  const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
   // ---------------- prefs ----------------
   try {
@@ -393,6 +479,7 @@
     const s = (S.imperial ? 1609.344 : 1000) / mps; if (s > 5999) return '--:--';
     return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   };
+  const nmDist = m => m < NM ? Math.round(m) + ' m' : (m / NM).toFixed(2) + ' NM';
   const climbTxt = ms => S.imperial ? (ms >= 0 ? '+' : '') + Math.round(ms * 196.85) + ' fpm' : (ms >= 0 ? '+' : '') + ms.toFixed(1) + ' m/s';
   const f2 = v => (v >= 0 ? '+' : '') + v.toFixed(2);
   const tm = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = String(s % 60).padStart(2, '0');
@@ -445,6 +532,7 @@
     vBuf[vIdx] = vg; vIdx = (vIdx + 1) % vBuf.length;
     if (Math.abs(vg) > Math.abs(vPeak)) vPeak = vg;
     if (Math.abs(vg) > Math.abs(vShow)) vShow = vg;
+    if (S.mode === 'marine') { const av = Math.abs(vg); if (av > waveNow) waveNow = av; if (av > waveMax) waveMax = av; }
     // horizontal (vehicle plane) acceleration for gx / gy
     const h = v3.sub(a, v3.mul(u, v3.dot(a, u)));
     accSum = [accSum[0] + h[0], accSum[1] + h[1], accSum[2] + h[2]]; accN++;
@@ -488,7 +576,7 @@
     const c = p.coords, now = p.timestamp || Date.now();
     let la = c.latitude, lo = c.longitude; const acc = c.accuracy || 99;
     if (S.mode === 'run') [la, lo] = kal.process(la, lo, acc, now);
-    const fix = { lat: la, lon: lo, alt: c.altitude, acc, t: now, hdg: last ? last.hdg : null };
+    const fix = { lat: la, lon: lo, alt: c.altitude, acc, t: now, rt: performance.now(), hdg: last ? last.hdg : null };
     let v = (c.speed != null && c.speed >= 0) ? c.speed : null, gxG = 0, gyG = 0;
     if (last) {
       const dt = Math.max((now - last.t) / 1000, 0.05), d = metres(last, fix);
@@ -521,7 +609,20 @@
       else if (fix.alt < altRef - 2.5) altRef = fix.alt;
       maxAlt = maxAlt == null ? fix.alt : Math.max(maxAlt, fix.alt);
     }
+    // GPS trail grade (rise over run, every ~15 m of horizontal travel)
+    if (fix.alt != null && acc < 30) {
+      if (!grRef) grRef = fix;
+      else { const dh = metres(grRef, fix); if (dh > 15) { const g = (fix.alt - grRef.alt) / dh * 100; gpsGrade = gpsGrade == null ? g : gpsGrade * 0.5 + g * 0.5; grRef = fix; } }
+    }
     last = fix;
+    glideFix();
+    hist.push({ alt: fix.alt, v: fix.v }); if (hist.length > 300) hist.shift();
+    if (anchorOn && anchor) {
+      anchorDrift = metres(anchor, fix);
+      const was = anchorAlarm; anchorAlarm = anchorDrift > ANCHOR_R;
+      if (anchorAlarm && !was) { if (stealth) { stealth = false; $('stealth').classList.remove('on'); } status('⚓ ANCHOR DRAG ALARM — boat is ' + Math.round(anchorDrift) + ' m from the drop point!'); }
+      alarmUI();
+    }
     if (acc < 50) fogAdd(fix.lat, fix.lon);
     if (S.rec) log(fix);
     ui();
@@ -545,7 +646,7 @@
   // ---------------- storage / resume ----------------
   function persist() {
     lastSaveN = pts.length; lastSaveT = Date.now();
-    const M = ['drive', 'run', 'flight'];
+    const M = MODES;
     try {
       localStorage.setItem(KEY, JSON.stringify({
         v: 2, name: $('name').value, steps, gain, maxAlt, el: elapsed(), vmax,
@@ -559,7 +660,7 @@
   }
   function resume() {
     const s = storedPending || readStored(); if (!s) return;
-    const M = ['drive', 'run', 'flight'];
+    const M = MODES;
     org = { lat: s.pts[0][1], lon: s.pts[0][2] }; pts = []; let cd = 0, prev = null;
     for (const a of s.pts) {
       const p = { ts: a[0], lat: a[1], lon: a[2], alt: a[3], kmh: a[4], gx: a[5], gy: a[6], roll: a[7], pitch: a[8], vg: a[9], steps: a[10], mode: M[a[11]] || 'drive' };
@@ -575,6 +676,7 @@
   }
   function wipe() {
     pts = []; org = null; dist = 0; vmax = 0; steps = 0; gain = 0; maxAlt = null; elBase = 0; stepTimes = []; altRef = null;
+    waveMax = 0; maxTilt = 0;
     storedPending = null; mapCache = null; cam.ready = false; lastSaveN = 0;
     try { localStorage.removeItem(KEY); } catch (e) {}
     $('resume').classList.remove('on');
@@ -605,7 +707,7 @@
     if (!('geolocation' in navigator)) return status('No geolocation in this browser.');
     if (!window.isSecureContext) status('Warning: page is not https — Safari may block Location/Motion.');
     if (storedPending) { if (confirm('Resume the previous stored route? (Cancel = discard it and start fresh)')) resume(); else wipe(); }
-    await sensors();
+    await sensors(); audioOn();
     S.rec = true; recStart = Date.now(); last = null; kal.reset(); altRef = null; vPeak = 0;
     if (liveId != null) { navigator.geolocation.clearWatch(liveId); liveId = null; }
     watchId = navigator.geolocation.watchPosition(onFix, err => status('GPS error: ' + err.message),
@@ -676,7 +778,8 @@
   function ui() {
     const v = last ? last.v : 0, kmh = v * 3.6, el = elapsed();
     if (S.mode === 'run') { $('big').textContent = paceTxt(v); $('bigU').textContent = S.imperial ? 'PACE · MIN/MI' : 'PACE · MIN/KM'; }
-    else { $('big').textContent = Math.round(spdU(kmh)); $('bigU').textContent = (S.mode === 'flight' ? 'GROUND SPEED · ' : '') + spdL(); }
+    else if (S.mode === 'marine') { const k = v * KTS; $('big').textContent = k < 10 ? k.toFixed(1) : Math.round(k); $('bigU').textContent = 'SOG · KTS'; }
+    else { $('big').textContent = Math.round(spdU(kmh)); $('bigU').textContent = ({ flight: 'GROUND SPEED · ', offroad: '4×4 · ' }[S.mode] || '') + spdL(); }
     $('gpsTag').textContent = (last ? '±' + Math.round(last.acc) + ' m' : 'GPS --') + ' · ' + pts.length + ' PTS · ' + (imu ? 'IMU 60Hz' : 'IMU --') +
                               (S.rec ? ' · ● REC' : '');
     const rl = roll >= 0 ? 'R ' + roll.toFixed(1) + '°' : 'L ' + (-roll).toFixed(1) + '°';
@@ -697,6 +800,24 @@
         $('rtTrail').textContent = r ? shortDist(r.trail) : '--';
         $('rtSrc').textContent = headingNow().src;
       }
+    } else if (S.mode === 'marine') {
+      const cog = last && last.hdg != null && v > 0.4 ? (last.hdg / rad + 360) % 360 : null;
+      $('mCog').textContent = cog == null ? '--' : String(Math.round(cog)).padStart(3, '0') + '° ' + card(cog);
+      $('mDist').textContent = (dist / NM).toFixed(2) + ' NM'; $('mMax').textContent = (vmax / 3.6 * KTS).toFixed(1) + ' kt';
+      $('mWave').textContent = waveNow.toFixed(2) + ' G'; $('mPeak').textContent = waveMax.toFixed(2) + ' G'; $('mDur').textContent = tm(el);
+      waveNow *= 0.9;
+      if (mob && last) { const d = metres(last, mob), b = (course(last, mob) / rad + 360) % 360; $('mMob').textContent = String(Math.round(b)).padStart(3, '0') + '° · ' + nmDist(d); }
+      else $('mMob').textContent = mob ? 'NO GPS FIX' : 'NOT SET';
+      $('mAnc').textContent = anchorOn ? Math.round(anchorDrift) + ' m' + (anchorAlarm ? ' · DRAG!' : ' · HOLDING') : 'OFF';
+    } else if (S.mode === 'offroad') {
+      const ar = Math.abs(roll), ap = Math.abs(pitch); maxTilt = Math.max(maxTilt, ar, ap);
+      $('oPitch').textContent = (pitch >= 0 ? '▲ ' : '▼ ') + ap.toFixed(1) + '°'; $('oRoll').textContent = rl;
+      $('oGrade').textContent = (pitch >= 0 ? '+' : '') + Math.round(Math.tan(clamp(pitch, -60, 60) * rad) * 100) + '%';
+      $('oGps').textContent = gpsGrade == null ? '--' : (gpsGrade >= 0 ? '+' : '') + gpsGrade.toFixed(1) + '%';
+      $('oAlt').textContent = altTxt(last ? last.alt : null); $('oMax').textContent = maxTilt.toFixed(1) + '°';
+      const t = ar > TIP || ap > TIP;
+      if (t !== tipOn) { tipOn = t; $('tipW').classList.toggle('on', t); if (t) buzz([300, 120, 300]); }
+      if (t && performance.now() - tipBeepT > 700) { tipBeepT = performance.now(); beep(1320, 0.25); }
     } else {
       $('fVs').textContent = climbTxt(vs); $('fGs').textContent = Math.round(spdU(kmh)) + ' ' + spdL().toLowerCase();
       $('fAlt').textContent = altTxt(last ? last.alt : null); $('fRoll').textContent = rl;
@@ -732,8 +853,11 @@
     x.fillStyle = '#565C68'; x.font = '16px sans-serif'; x.fillText('VERT G · 60 Hz · ±2G', 8, 20);
   }
   function drawHorizon() {
-    const c = $('hor'), x = c.getContext('2d'), W = c.width, H = c.height, ppd = H / 45, off = clamp(pitch, -60, 60) * ppd;
-    x.save(); x.clearRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(-roll * rad);
+    const c = $('hor'), x = c.getContext('2d'), W = c.width, H = c.height, ppd = H / 45;
+    // attitude-indicator convention: the horizon moves opposite to the aircraft
+    // nose-up (pitch > 0) pushes the horizon DOWN (more sky); bank right rotates the horizon LEFT (counter to the aircraft)
+    const hP = pitch, hR = roll, off = clamp(hP, -60, 60) * ppd;
+    x.save(); x.clearRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(-hR * rad);
     let gr = x.createLinearGradient(0, off - H, 0, off); gr.addColorStop(0, '#02101c'); gr.addColorStop(1, '#0b4a6e');
     x.fillStyle = gr; x.fillRect(-W * 2, off - H * 3, W * 4, H * 3);
     gr = x.createLinearGradient(0, off, 0, off + H); gr.addColorStop(0, '#4a2a08'); gr.addColorStop(1, '#120a02');
@@ -758,7 +882,7 @@
       const t = (a - 90) * rad, l = a % 30 ? 10 : 18;
       x.beginPath(); x.moveTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr); x.lineTo(cx + Math.cos(t) * (rr - l), cy + Math.sin(t) * (rr - l)); x.stroke();
     }
-    const pt = (-roll - 90) * rad; x.fillStyle = '#FFC800'; x.beginPath();
+    const pt = (-hR - 90) * rad; x.fillStyle = '#FFC800'; x.beginPath();
     x.moveTo(cx + Math.cos(pt) * (rr - 4), cy + Math.sin(pt) * (rr - 4));
     x.lineTo(cx + Math.cos(pt + 0.05) * (rr - 24), cy + Math.sin(pt + 0.05) * (rr - 24));
     x.lineTo(cx + Math.cos(pt - 0.05) * (rr - 24), cy + Math.sin(pt - 0.05) * (rr - 24)); x.fill();
@@ -790,6 +914,130 @@
     x.restore();
   }
 
+  // ---------------- 4x4 inclinometer (rear view = roll, side view = pitch) ----------------
+  function drawIncl() {
+    const c = $('incl'), x = c.getContext('2d'), W = c.width, H = c.height;
+    x.clearRect(0, 0, W, H);
+    const dial = (cx, ang, title, txt, sub, side) => {
+      const cy = H * 0.47, r = H * 0.38, hot = Math.abs(ang) > TIP;
+      x.lineWidth = 2; x.strokeStyle = '#1E2530'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+      x.lineWidth = 8; x.strokeStyle = 'rgba(225,6,0,.75)';
+      x.beginPath(); x.arc(cx, cy, r - 4, (TIP - 90) * rad, (70 - 90) * rad); x.stroke();
+      x.beginPath(); x.arc(cx, cy, r - 4, (-70 - 90) * rad, (-TIP - 90) * rad); x.stroke();
+      x.lineWidth = 2; x.strokeStyle = '#AEB4BE'; x.fillStyle = '#565C68'; x.font = '13px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      for (let a = -60; a <= 60; a += 10) {
+        const t = (a - 90) * rad, l = a % 30 ? 8 : 16;
+        x.beginPath(); x.moveTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); x.lineTo(cx + Math.cos(t) * (r - l), cy + Math.sin(t) * (r - l)); x.stroke();
+        if (!(a % 30)) x.fillText(Math.abs(a), cx + Math.cos(t) * (r + 14), cy + Math.sin(t) * (r + 14));
+      }
+      x.setLineDash([8, 8]); x.strokeStyle = '#2a3340'; x.beginPath(); x.moveTo(cx - r, cy + r * 0.32); x.lineTo(cx + r, cy + r * 0.32); x.stroke(); x.setLineDash([]);
+      const rot = (side ? -ang : ang) * rad, col = hot ? '#E10600' : '#FFC800', u = r * 0.0105;
+      x.save(); x.translate(cx, cy); x.rotate(rot);
+      x.strokeStyle = col; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -r * 0.18); x.lineTo(0, -r + 18); x.stroke();
+      x.beginPath(); x.moveTo(0, -r + 6); x.lineTo(7, -r + 20); x.lineTo(-7, -r + 20); x.closePath(); x.fillStyle = col; x.fill();
+      x.translate(0, r * 0.12); x.fillStyle = hot ? 'rgba(225,6,0,.35)' : 'rgba(255,200,0,.18)'; x.strokeStyle = col; x.lineWidth = 3;
+      if (side) {   // side silhouette, nose to the right
+        x.beginPath(); x.moveTo(-34 * u, 8 * u); x.lineTo(-34 * u, -6 * u); x.lineTo(-14 * u, -6 * u); x.lineTo(-8 * u, -20 * u); x.lineTo(14 * u, -20 * u);
+        x.lineTo(22 * u, -6 * u); x.lineTo(36 * u, -4 * u); x.lineTo(36 * u, 8 * u); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = '#0C1016'; for (const wx of [-21, 23]) { x.beginPath(); x.arc(wx * u, 9 * u, 8 * u, 0, 7); x.fill(); x.stroke(); }
+      } else {      // rear silhouette
+        x.beginPath(); x.moveTo(-26 * u, 6 * u); x.lineTo(-26 * u, -8 * u); x.lineTo(-18 * u, -24 * u); x.lineTo(18 * u, -24 * u); x.lineTo(26 * u, -8 * u);
+        x.lineTo(26 * u, 6 * u); x.closePath(); x.fill(); x.stroke();
+        x.strokeRect(-12 * u, -20 * u, 24 * u, 8 * u);
+        x.fillStyle = '#0C1016'; for (const wx of [-22, 22]) { x.fillRect(wx * u - 6 * u, 4 * u, 12 * u, 14 * u); x.strokeRect(wx * u - 6 * u, 4 * u, 12 * u, 14 * u); }
+      }
+      x.restore();
+      x.fillStyle = '#565C68'; x.font = '700 15px sans-serif'; x.textAlign = 'center'; x.fillText(title, cx, 14);
+      x.fillStyle = hot ? '#E10600' : '#F5F7FA'; x.font = '700 38px sans-serif'; x.fillText(txt, cx, H - 40);
+      x.fillStyle = '#AEB4BE'; x.font = '15px sans-serif'; x.fillText(sub, cx, H - 12);
+    };
+    dial(W * 0.26, roll, 'ROLL · REAR VIEW', (roll >= 0 ? 'R ' : 'L ') + Math.abs(roll).toFixed(1) + '°', 'LIMIT ±' + TIP + '°', false);
+    dial(W * 0.74, pitch, 'PITCH · SIDE VIEW', (pitch >= 0 ? '▲ ' : '▼ ') + Math.abs(pitch).toFixed(1) + '°',
+         'GRADE ' + (pitch >= 0 ? '+' : '') + Math.round(Math.tan(clamp(pitch, -60, 60) * rad) * 100) + '%', true);
+  }
+
+  // ---------------- MARINE: MOB bearing arrow + anchor watch scope ----------------
+  function drawMob() {
+    const c = $('mobc'), x = c.getContext('2d'), W = c.width, m = W / 2, r = W * 0.44, hn = headingNow();
+    x.clearRect(0, 0, W, W); x.lineWidth = 3; x.strokeStyle = '#3a0b08'; x.beginPath(); x.arc(m, m, r, 0, 7); x.stroke();
+    const nt = -hn.h * rad - Math.PI / 2; x.fillStyle = '#E10600'; x.font = '700 22px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('N', m + Math.cos(nt) * (r - 18), m + Math.sin(nt) * (r - 18));
+    if (!mob) { x.fillStyle = '#565C68'; x.font = '18px sans-serif'; x.fillText('MOB NOT SET', m, m); return; }
+    if (!last) { x.fillStyle = '#565C68'; x.font = '18px sans-serif'; x.fillText('NO GPS FIX', m, m); return; }
+    const d = metres(last, mob);
+    const p = (performance.now() / 700) % 1; x.strokeStyle = '#E10600'; x.globalAlpha = 1 - p; x.lineWidth = 4; x.beginPath(); x.arc(m, m, r * p, 0, 7); x.stroke(); x.globalAlpha = 1;
+    if (d < 8) { x.fillStyle = '#E10600'; x.font = '700 30px sans-serif'; x.fillText('ON MOB', m, m); return; }
+    x.save(); x.translate(m, m); x.rotate((course(last, mob) / rad - hn.h) * rad);
+    x.fillStyle = '#E10600'; x.beginPath(); x.moveTo(0, -r * 0.8); x.lineTo(r * 0.36, r * 0.4); x.lineTo(0, r * 0.18); x.lineTo(-r * 0.36, r * 0.4); x.closePath(); x.fill();
+    x.restore();
+    x.fillStyle = '#F5F7FA'; x.font = '700 22px sans-serif'; x.fillText(nmDist(d), m, W - 16);
+    x.fillStyle = '#AEB4BE'; x.font = '14px sans-serif'; x.fillText('MOB · ' + hn.src, m, 18);
+  }
+  function drawAnc() {
+    const c = $('anc'), x = c.getContext('2d'), W = c.width, m = W / 2, r = W * 0.42;
+    x.clearRect(0, 0, W, W); x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (!anchorOn || !anchor) { x.strokeStyle = '#0b3a44'; x.lineWidth = 2; x.beginPath(); x.arc(m, m, r, 0, 7); x.stroke();
+      x.fillStyle = '#565C68'; x.font = '18px sans-serif'; x.fillText('ANCHOR WATCH OFF', m, m); return; }
+    const span = Math.max(ANCHOR_R * 1.4, anchorDrift * 1.25), k = r / span, rr = ANCHOR_R * k;
+    x.fillStyle = anchorAlarm ? 'rgba(225,6,0,.18)' : 'rgba(0,229,255,.08)'; x.beginPath(); x.arc(m, m, rr, 0, 7); x.fill();
+    x.strokeStyle = anchorAlarm ? '#E10600' : '#00E5FF'; x.lineWidth = 3; x.setLineDash([10, 6]); x.beginPath(); x.arc(m, m, rr, 0, 7); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#00E5FF'; x.font = '700 26px sans-serif'; x.fillText('⚓', m, m);
+    if (last) {
+      const dx = (last.lon - anchor.lon) * rad * Math.cos(anchor.lat * rad) * R * k, dy = -(last.lat - anchor.lat) * rad * R * k;
+      x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 1; x.beginPath(); x.moveTo(m, m); x.lineTo(m + dx, m + dy); x.stroke();
+      x.fillStyle = anchorAlarm ? '#E10600' : '#FFC800'; x.beginPath(); x.arc(m + dx, m + dy, 9, 0, 7); x.fill();
+    }
+    x.fillStyle = anchorAlarm ? '#E10600' : '#F5F7FA'; x.font = '700 20px sans-serif'; x.fillText(Math.round(anchorDrift) + ' / ' + ANCHOR_R + ' m', m, W - 16);
+    x.fillStyle = '#AEB4BE'; x.font = '14px sans-serif'; x.fillText('N ↑ · SWING CIRCLE', m, 18);
+  }
+  function alarmUI() {
+    $('alarm').classList.toggle('on', anchorOn && anchorAlarm);
+    $('alarmTxt').textContent = '⚓ ANCHOR DRAG · ' + Math.round(anchorDrift) + ' m';
+  }
+
+  // ---------------- live elevation / speed sparkline ----------------
+  function drawSpark() {
+    const c = $('spark'), x = c.getContext('2d'), W = c.width, H = c.height, n = hist.length;
+    x.clearRect(0, 0, W, H);
+    x.fillStyle = '#565C68'; x.font = '700 13px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'top';
+    if (n < 2) { x.fillText('ELEV / SPEED SPARKLINE · AWAITING GPS', 8, 8); return; }
+    let a0 = Infinity, a1 = -Infinity, v1 = 0.5;
+    for (const h of hist) { if (h.alt != null) { a0 = Math.min(a0, h.alt); a1 = Math.max(a1, h.alt); } v1 = Math.max(v1, h.v); }
+    const top = 24, bh = H - top - 4, X = i => i / (n - 1) * W;
+    if (a1 >= a0) {
+      const span = Math.max(a1 - a0, 5);
+      x.beginPath(); x.moveTo(0, H);
+      hist.forEach((h, i) => x.lineTo(X(i), top + bh - ((h.alt == null ? a0 : h.alt) - a0) / span * bh));
+      x.lineTo(W, H); x.closePath();
+      const g = x.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'rgba(0,229,255,.45)'); g.addColorStop(1, 'rgba(0,229,255,.03)'); x.fillStyle = g; x.fill();
+    }
+    x.strokeStyle = '#FFC800'; x.lineWidth = 2.5; x.beginPath();
+    hist.forEach((h, i) => { const y = top + bh - h.v / v1 * bh; i ? x.lineTo(X(i), y) : x.moveTo(X(i), y); }); x.stroke();
+    const L = hist[n - 1], sp = S.mode === 'marine' ? (L.v * KTS).toFixed(1) + ' kt' : Math.round(spdU(L.v * 3.6)) + ' ' + spdL().toLowerCase();
+    x.fillStyle = '#00E5FF'; x.fillText('▲ ELEV ' + altTxt(L.alt) + (a1 >= a0 ? ' · ' + altTxt(a0) + '–' + altTxt(a1) : ''), 8, 6);
+    x.fillStyle = '#FFC800'; x.textAlign = 'right'; x.fillText('— SPEED ' + sp, W - 8, 6);
+  }
+
+  // ---------------- 60 FPS dead-reckoning glide between 1 Hz GPS fixes ----------------
+  function drPos(now) {
+    const dt = clamp((now - last.rt) / 1000, 0, 2), v = (last.v > 0.7 && last.hdg != null) ? last.v : 0, d = v * dt, h = last.hdg || 0;
+    return { lat: last.lat + d * Math.cos(h) / R / rad, lon: last.lon + d * Math.sin(h) / (R * Math.cos(last.lat * rad)) / rad };
+  }
+  function glideFix() {   // new fix: keep the displayed marker where it is and bleed the error out smoothly
+    const now = performance.now(), p = drPos(now);
+    if (!glide.ok) { glide.ok = true; glide.lat = p.lat; glide.lon = p.lon; glide.oN = glide.oE = 0; const h = myHdg(); glide.h = h == null ? 0 : h; return; }
+    glide.oN = (glide.lat - p.lat) * rad * R; glide.oE = (glide.lon - p.lon) * rad * R * Math.cos(p.lat * rad); glide.oT = now;
+    if (Math.hypot(glide.oN, glide.oE) > 250) glide.oN = glide.oE = 0;   // teleport on big jumps
+  }
+  const lerpDeg = (a, b, k) => a + ((((b - a) % 360) + 540) % 360 - 180) * k;
+  function glideTick(now, dt) {
+    if (!last || !glide.ok) return;
+    const p = drPos(now), f = Math.exp(-(now - glide.oT) / 380);
+    glide.lat = p.lat + glide.oN * f / R / rad;
+    glide.lon = p.lon + glide.oE * f / (R * Math.cos(p.lat * rad)) / rad;
+    const h = myHdg(); if (h != null) glide.h = (lerpDeg(glide.h, h, 1 - Math.exp(-dt / 220)) + 360) % 360;
+  }
+
   // ---------------- route map: 3D HOLO / FOLLOW / 2D TOP with Catmull-Rom ----------------
   const cam = { x: 0, y: 0, rot: 0, tilt: 0, scale: 1, zEx: 0, cy: 0.5, hdg: 0, ready: false };
   let mapCache = null;
@@ -813,7 +1061,7 @@
       x.textAlign = 'left'; return;
     }
     const w = Math.max(M.b - M.a, 20), h = Math.max(M.d - M.c, 20), diag = Math.hypot(w, h), ccx = (M.a + M.b) / 2, ccy = (M.c + M.d) / 2;
-    const tip = P[P.length - 1];
+    const tip = P[P.length - 1], meXY = glide.ok ? toXY(glide) : [tip.x, tip.y];
     let t = {};
     if (S.view === 'top') t = { x: ccx, y: ccy, rot: 0, tilt: 0, scale: Math.min((W - 50) / w, (H - 50) / h), zEx: 0, cy: 0.5 };
     else if (S.view === 'holo') t = { x: ccx, y: ccy, rot: ts * 0.00006, tilt: 1.0, scale: Math.min(W, H) * 1.05 / diag,
@@ -821,7 +1069,7 @@
     else {
       const sp = last ? last.v : 0, radius = clamp(70 + sp * 9, 80, 700);
       if (last && last.hdg != null && sp > 0.8) cam.hdg = lerpAng(cam.hdg, last.hdg, 0.15);
-      t = { x: tip.x, y: tip.y, rot: cam.hdg, tilt: 0.5, scale: W / (2 * radius), zEx: 0, cy: 0.66 };
+      t = { x: meXY[0], y: meXY[1], rot: cam.hdg, tilt: 0.5, scale: W / (2 * radius), zEx: 0, cy: 0.66 };
     }
     const k = cam.ready ? (S.view === 'follow' ? 0.07 : 0.12) : 1; cam.ready = true;
     cam.x += (t.x - cam.x) * k; cam.y += (t.y - cam.y) * k; cam.rot = lerpAng(cam.rot, t.rot, S.view === 'holo' ? 1 : k);
@@ -882,10 +1130,10 @@
     x.stroke();
     // start + current markers
     const s0 = S2[0]; x.strokeStyle = '#2BFF88'; x.lineWidth = 3; x.beginPath(); x.arc(s0[0], s0[1], 8, 0, 7); x.stroke();
-    const e = S2[S2.length - 1];
+    const e = glide.ok ? proj(meXY[0], meXY[1], z(tip)) : S2[S2.length - 1];
     x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.arc(e[0], e[1], 16 + Math.sin(ts / 250) * 3, 0, 7); x.fill();
     if (last && last.hdg != null) {
-      const a = last.hdg - cam.rot;
+      const a = (glide.ok ? glide.h * rad : last.hdg) - cam.rot;
       x.save(); x.translate(e[0], e[1]); x.rotate(a); x.fillStyle = '#FFC800';
       x.beginPath(); x.moveTo(0, -16); x.lineTo(9, 9); x.lineTo(0, 4); x.lineTo(-9, 9); x.closePath(); x.fill(); x.restore();
     } else { x.fillStyle = '#fff'; x.beginPath(); x.arc(e[0], e[1], 7, 0, 7); x.fill(); }
@@ -895,6 +1143,7 @@
       x.fillStyle = c; x.beginPath(); x.arc(s[0], s[1], 8, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
       x.font = '700 14px sans-serif'; x.textAlign = 'left'; x.fillText(lab, s[0] + 12, s[1] + 5);
     };
+    stops.forEach((s, i) => dot(s, '#00E5FF', 'STOP ' + (i + 1)));
     if (dest) dot(dest, '#E10600', dest.label);
     for (const id in crew) dot(crew[id], crew[id].col, crew[id].cs);
     // north indicator + HUD
@@ -966,7 +1215,7 @@
   }
 
   // ---------- MapLibre GL map ----------
-  let gl = null, glOn = false, glTok = 0, glKick = true, glUser = 0, glCamT = 0, glTrkT = 0, holoBrg = 0, meMk = null, meOn = false, destMk = null;
+  let gl = null, glOn = false, glTok = 0, glKick = true, glUser = 0, glCamT = 0, glTrkT = 0, holoBrg = 0, meMk = null, meOn = false, destMk = null, stopMk = [], camPad = 0;
   const crewMk = Object.create(null);
   function mapMode(on) {
     $('mapwrap').classList.toggle('gl', on); $('glBtn').classList.toggle('on', on); $('hud').style.display = on ? 'block' : 'none';
@@ -975,7 +1224,7 @@
   function glOff(msg) {
     glTok++;
     try { gl && gl.remove(); } catch (e) {}
-    gl = null; glOn = false; meMk = destMk = null; meOn = false; for (const k in crewMk) delete crewMk[k];
+    gl = null; glOn = false; meMk = destMk = null; meOn = false; stopMk = []; for (const k in crewMk) delete crewMk[k];
     mapMode(false); cam.ready = false; if (msg) status(msg);
   }
   async function glInit() {
@@ -1051,7 +1300,7 @@
     gl.on('click', e => {
       const t = e.originalEvent && e.originalEvent.target;
       if (t && t.closest && t.closest('.maplibregl-marker')) return;
-      setDest(e.lngLat.lat, e.lngLat.lng, 'PIN');
+      pickDest(e.lngLat.lat, e.lngLat.lng, 'PIN');
     });
     const touch = e => { if (e.originalEvent) glUser = Date.now(); };
     ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach(ev => gl.on(ev, touch));
@@ -1071,11 +1320,14 @@
   function glNav() {
     if (!gl || !gl.getSource('nav')) return;
     let c = [];
-    if (dest && nav) c = nav.coords.length > 1 ? nav.coords : (last ? [[last.lon, last.lat], [dest.lon, dest.lat]] : []);
+    if (dest && nav) c = nav.coords.length > 1 ? nav.coords : (last ? [[last.lon, last.lat], ...stops.map(s => [s.lon, s.lat]), [dest.lon, dest.lat]] : []);
     gl.getSource('nav').setData(c.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } } : EMPTY());
   }
   function glDest() {
     if (!gl || !window.maplibregl) return;
+    stopMk.forEach(m => m.remove());
+    stopMk = stops.map((s, i) => { const el = document.createElement('div'); el.className = 'mk-stop'; el.textContent = i + 1;
+                                   return new maplibregl.Marker({ element: el }).setLngLat([s.lon, s.lat]).addTo(gl); });
     if (!dest) { if (destMk) destMk.remove(); destMk = null; return; }
     if (!destMk) { const el = document.createElement('div'); el.className = 'mk-dest'; el.innerHTML = '<i></i>'; destMk = new maplibregl.Marker({ element: el, anchor: 'bottom' }); }
     destMk.setLngLat([dest.lon, dest.lat]).addTo(gl);
@@ -1102,13 +1354,10 @@
   }
   function glCamera(me) {
     $('hud').textContent = VIEW_TAG[S.view] + ' · 3D BUILDINGS' + (X.fog ? ' · FOG' : '') + (dest ? ' · PIN SET' : '');
+    if (S.view === 'follow') return;   // FOLLOW is driven per-frame by glFrame (60 FPS glide)
     if (!me || (!glKick && Date.now() - glUser < (navOn ? 6000 : 12000))) return;
     const kick = glKick, c = [me.lon, me.lat]; glKick = false;
-    if (S.view === 'follow') {
-      const sp = last ? last.v : 0, h = myHdg();
-      gl.easeTo({ center: c, bearing: h == null ? gl.getBearing() : h, pitch: 60, zoom: clamp(17.6 - Math.log2(1 + sp / 5), 14.5, 17.8),
-                  offset: [0, gl.getContainer().clientHeight * (navOn ? 0.27 : 0.22)], duration: 950, easing: t => t });
-    } else if (S.view === 'holo') {
+    if (S.view === 'holo') {
       holoBrg = kick ? gl.getBearing() : (holoBrg + 5) % 360;
       gl.easeTo({ center: c, bearing: holoBrg, pitch: 55, zoom: kick ? 16.3 : gl.getZoom(), duration: 1000, easing: t => t });
     } else if (kick && pts.length > 1) {
@@ -1119,24 +1368,35 @@
       gl.easeTo({ center: c, bearing: 0, pitch: 0, zoom: kick ? 16 : gl.getZoom(), duration: 900 });
     }
   }
-  function glTick(ts) {
-    const me = last || pts[pts.length - 1];
+  function glFrame(ts, dt) {   // every animation frame: glide the arrow and (FOLLOW) the camera
+    const me = glide.ok ? glide : (last || pts[pts.length - 1]);
     if (me && meMk) {
       meMk.setLngLat([me.lon, me.lat]); if (!meOn) { meMk.addTo(gl); meOn = true; }
-      const h = myHdg(); meMk.setRotation(h == null ? 0 : h);
+      if (glide.ok) meMk.setRotation(glide.h); else { const h = myHdg(); meMk.setRotation(h == null ? 0 : h); }
     }
+    if (S.view !== 'follow' || !me) return;
+    if (!glKick && Date.now() - glUser < (navOn ? 6000 : 12000)) return;
+    glKick = false;
+    const k = 1 - Math.exp(-dt / 350), sp = last ? last.v : 0, h = glide.ok ? glide.h : myHdg(), Hc = gl.getContainer().clientHeight;
+    const zt = clamp(17.6 - Math.log2(1 + sp / 5), 14.5, 17.8), z0 = gl.getZoom(), p0 = gl.getPitch(), b0 = gl.getBearing();
+    camPad += (Hc * (navOn ? 0.54 : 0.44) - camPad) * k;
+    gl.jumpTo({ center: [me.lon, me.lat], zoom: z0 + (zt - z0) * k, pitch: p0 + (60 - p0) * k,
+                bearing: h == null ? b0 : lerpDeg(b0, h, k), padding: { top: camPad, bottom: 0, left: 0, right: 0 } });
+  }
+  function glTick(ts) {
+    const me = last || pts[pts.length - 1];
     if (mapCache === null && ts - glTrkT > 1000) { glTrkT = ts; glTrk(); }
     if (X.fog && fogNeed && ts - fogT > 90) { fogNeed = false; fogT = ts; drawFog(); }
     if (ts - glCamT > 1000) { glCamT = ts; glCamera(me); }
   }
 
   // ---------- tap-to-pin + turn-by-turn navigation ----------
-  let dest = null, nav = null, navBusy = false, navT = 0, navStep = 1, navOn = false, preView = null;
+  let dest = null, nav = null, navBusy = false, navT = 0, navStep = 1, navOn = false, preView = null, stops = [], stopArm = false;
   const manGlyph = s => s.type === 'arrive' ? '◎' : (s.type === 'roundabout' || s.type === 'rotary') ? '↻'
     : ({ uturn: '↶', 'sharp left': '↙', left: '↰', 'slight left': '↖', straight: '↑', 'slight right': '↗', right: '↱', 'sharp right': '↘' }[s.mod] || '↑');
   const manTxt = s => {
     const on = s.name ? ' ONTO ' + s.name.toUpperCase() : '', m = s.mod.toUpperCase();
-    if (s.type === 'arrive') return 'ARRIVE AT ' + (dest ? dest.label : 'PIN');
+    if (s.type === 'arrive') return s.via ? 'ARRIVE AT STOP ' + s.via : 'ARRIVE AT ' + (dest ? dest.label : 'PIN');
     if (s.type === 'roundabout' || s.type === 'rotary') return 'ROUNDABOUT' + (s.exit ? ' · EXIT ' + s.exit : '') + on;
     if (m === 'UTURN') return 'U-TURN' + on;
     if (!m || m === 'STRAIGHT') return 'CONTINUE' + on;
@@ -1144,27 +1404,41 @@
     return v + ' ' + m.replace('SLIGHT ', '') + on;
   };
   function setDest(lat, lon, label) {
-    dest = { lat, lon, label: String(label || 'PIN').toUpperCase() }; nav = null; navStep = 1;
+    dest = { lat, lon, label: String(label || 'PIN').toUpperCase() }; nav = null; navStep = 1; stops = []; stopArm = false; stopUI();
     glDest(); glNav(); liveGPS(); route(); navTick();
     status('Destination pinned · ' + dest.label + (last ? ' — routing…' : ' — waiting for GPS fix…'));
   }
-  function clearDest() { dest = nav = null; glDest(); glNav(); liveGPS(); navTick(); status('Destination cleared.'); }
+  function addStop(lat, lon, label) {
+    if (stops.length >= 8) return status('Max 8 stops per route.');
+    stops.push({ lat, lon, label: String(label || 'STOP').toUpperCase() }); stopArm = false; nav = null; navStep = 1; stopUI();
+    glDest(); glNav(); route(); navTick();
+    status('Stop ' + stops.length + ' added · ' + stops[stops.length - 1].label + ' — rerouting via ' + stops.length + ' stop(s) to ' + dest.label + '.');
+  }
+  const pickDest = (lat, lon, label) => (stopArm && dest) ? addStop(lat, lon, label) : setDest(lat, lon, label);
+  function stopUI() {
+    $('stopBtn').classList.toggle('on', stopArm);
+    $('stopBtn').textContent = stopArm ? '✕ CANCEL' : '+ STOP' + (stops.length ? ' · ' + stops.length : '');
+    $('mapHint').textContent = stopArm ? 'TAP MAP / SEARCH TO ADD STOP' : 'TAP MAP TO PIN DESTINATION';
+  }
+  function clearDest() { dest = nav = null; stops = []; stopArm = false; stopUI(); glDest(); glNav(); liveGPS(); navTick(); status('Destination cleared.'); }
   async function route() {
     if (!dest || !last || navBusy) return;
     navBusy = true; navT = Date.now();
-    const base = S.mode === 'flight' ? null : S.mode === 'run' ? 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/'
+    const base = (S.mode === 'flight' || S.mode === 'marine') ? null : S.mode === 'run' ? 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/'
                                                              : 'https://router.project-osrm.org/route/v1/driving/';
     let got = null;
     if (base && navigator.onLine !== false) {
       try {
         const ac = new AbortController(), t = setTimeout(() => ac.abort(), 9000);
-        const r = await fetch(`${base}${last.lon.toFixed(6)},${last.lat.toFixed(6)};${dest.lon.toFixed(6)},${dest.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true`,
-                              { signal: ac.signal });
+        const wps = [last, ...stops, dest].map(p => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
+        const r = await fetch(`${base}${wps}?overview=full&geometries=geojson&steps=true`, { signal: ac.signal });
         clearTimeout(t);
         const j = await r.json(), rt = j && j.code === 'Ok' && j.routes && j.routes[0];
-        if (rt && dest) got = { src: S.mode === 'run' ? 'OSRM FOOT' : 'OSRM', coords: rt.geometry.coordinates, dist: rt.distance, dur: rt.duration,
-          steps: rt.legs[0].steps.map(s => ({ lat: s.maneuver.location[1], lon: s.maneuver.location[0], type: s.maneuver.type, mod: s.maneuver.modifier || '',
-                                              exit: s.maneuver.exit, name: s.name || s.ref || '', dist: s.distance })) };
+        if (rt && dest) got = { src: (S.mode === 'run' ? 'OSRM FOOT' : 'OSRM') + (stops.length ? ' · ' + stops.length + ' STOP' + (stops.length > 1 ? 'S' : '') : ''),
+          coords: rt.geometry.coordinates, dist: rt.distance, dur: rt.duration,
+          steps: rt.legs.flatMap((L, li) => L.steps.map(s => ({ lat: s.maneuver.location[1], lon: s.maneuver.location[0], type: s.maneuver.type,
+                                              mod: s.maneuver.modifier || '', exit: s.maneuver.exit, name: s.name || s.ref || '', dist: s.distance,
+                                              via: s.maneuver.type === 'arrive' && li < rt.legs.length - 1 ? li + 1 : 0 }))) };
       } catch (e) {}
     }
     navBusy = false;
@@ -1184,9 +1458,14 @@
     };
     if (!dest) return out('⌕', 0, 'NO DESTINATION', null, 'SEARCH, TAP THE MAP OR USE WORK / HOME', null, null);
     if (!last) return out('…', 0, 'WAITING FOR GPS FIX', null, dest.label, null, null);
+    if (stops.length && metres(last, stops[0]) < 25) {
+      const s0 = stops.shift(); nav = null; navStep = 1; stopUI(); glDest(); buzz(200);
+      status('Stop reached · ' + s0.label + ' — ' + (stops.length ? stops.length + ' stop(s) left' : 'heading to ' + dest.label));
+    }
     if (!nav && !navBusy) route();
-    const dd = metres(last, dest), brg = (course(last, dest) / rad + 360) % 360;
-    if (dd < 15) return out('✓', 0, 'ARRIVED · ' + dest.label, null, 'WITHIN ' + shortDist(dd), dd, 0);
+    const tg = stops[0] || dest, dd = metres(last, tg), brg = (course(last, tg) / rad + 360) % 360;
+    let ddAll = dd; for (let i = 0; i < stops.length; i++) ddAll += metres(stops[i], stops[i + 1] || dest);
+    if (dd < 15 && !stops.length) return out('✓', 0, 'ARRIVED · ' + dest.label, null, 'WITHIN ' + shortDist(dd), dd, 0);
     if (nav && nav.steps.length > 1) {
       while (navStep < nav.steps.length - 1 && metres(last, nav.steps[navStep]) < 20) navStep++;
       const s = nav.steps[navStep], nd = metres(last, s);
@@ -1199,9 +1478,10 @@
       return out(manGlyph(s), 0, manTxt(s), nd, sub, rem, eta);
     }
     glNav();
-    return out('▲', brg - headingNow().h, 'HEAD ' + card(brg) + ' · ' + Math.round(brg) + '°', dd,
-               'DIRECT BEARING · ' + (navBusy ? 'ROUTING…' : S.mode === 'flight' ? 'FLIGHT NAV' : 'NO ROUTE / NO SIGNAL') + ' · ' + headingNow().src,
-               dd, last.v > 1 ? dd / last.v : null);
+    return out('▲', brg - headingNow().h, (stops.length ? 'STOP 1 · ' : '') + 'HEAD ' + card(brg) + ' · ' + Math.round(brg) + '°', dd,
+               'DIRECT BEARING · ' + (navBusy ? 'ROUTING…' : S.mode === 'flight' ? 'FLIGHT NAV' : S.mode === 'marine' ? 'MARINE · ' + nmDist(ddAll) : 'NO ROUTE / NO SIGNAL') +
+               (stops.length ? ' · ' + stops.length + ' STOP(S)' : '') + ' · ' + headingNow().src,
+               ddAll, last.v > 1 ? ddAll / last.v : null);
   }
 
   // offline canvas: tap-to-pin in 2D TOP
@@ -1210,14 +1490,14 @@
     const cv = $('map'), r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) * cv.width / r.width, sy = (e.clientY - r.top) * cv.height / r.height;
     const rx = (sx - cv.width / 2) / cam.scale, ry = (cv.height * cam.cy - sy) / cam.scale, cr = Math.cos(cam.rot), sr = Math.sin(cam.rot);
     const dx = rx * cr + ry * sr + cam.x, dy = -rx * sr + ry * cr + cam.y;
-    setDest(org.lat + dy / R / rad, org.lon + dx / (R * Math.cos(org.lat * rad)) / rad, 'PIN');
+    pickDest(org.lat + dy / R / rad, org.lon + dx / (R * Math.cos(org.lat * rad)) / rad, 'PIN');
   });
 
   // ---------- live GPS outside recording (crew link / navigation) ----------
   let liveId = null;
   function liveGPS() {
     if (!('geolocation' in navigator)) return;
-    const need = !S.rec && (mq || dest || navOn);
+    const need = !S.rec && (mq || dest || navOn || anchorOn || mob || S.mode === 'marine');
     if (need && liveId == null && watchId == null)
       liveId = navigator.geolocation.watchPosition(onFix, err => status('GPS error: ' + err.message), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
     else if (!need && liveId != null) { navigator.geolocation.clearWatch(liveId); liveId = null; }
@@ -1276,7 +1556,7 @@
       if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
       const c = crew[m.id] || (crew[m.id] = { id: m.id, col: COLS[colN++ % COLS.length], trail: [] });
       Object.assign(c, { cs: String(m.cs || '?').slice(0, 16), lat, lon, spd: +m.spd || 0, hdg: m.hdg == null ? null : +m.hdg,
-                         mode: ['drive', 'run', 'flight'].includes(m.mode) ? m.mode : 'drive', acc: +m.acc || 0, seen: Date.now() });
+                         mode: MODES.includes(m.mode) ? m.mode : 'drive', acc: +m.acc || 0, seen: Date.now() });
       const lt = c.trail[c.trail.length - 1];
       if (!lt || metres(lt, c) > 3) { c.trail.push({ lat, lon }); if (c.trail.length > 400) c.trail.shift(); }
       if (!crewSel) crewSel = m.id;
@@ -1344,21 +1624,30 @@
     const now = Date.now();
     for (const id in crew) if (now - crew[id].seen > 120000) { delete crew[id]; if (crewSel === id) crewSel = null; }
     navTick(); beacon(false);
+    if (anchorOn && anchorAlarm) { beep(880, 0.35, 0.25); setTimeout(() => beep(660, 0.35, 0.25), 420); buzz([400, 150, 400]); }
     if (glOn) glCrew();
     crewUI();
   }, 1000);
 
   // ---------------- render loop ----------------
-  let lastDraw = 0;
+  let lastDraw = 0, lastFrame = 0, sparkT = 0;
   function loop(ts) {
     requestAnimationFrame(loop);
-    if (stealth || document.hidden || ts - lastDraw < 33) return;
+    const dt = lastFrame ? Math.min(ts - lastFrame, 100) : 16; lastFrame = ts;
+    if (stealth || document.hidden) return;
+    // 60 FPS: dead-reckoned arrow glide + camera follow
+    glideTick(ts, dt);
+    if (glOn) glFrame(ts, dt); else if (S.view === 'follow') drawMap(ts);
+    if (ts - lastDraw < 33) return;
     lastDraw = ts;
     if (S.mode === 'drive') { drawG(); drawBump(); }
     else if (S.mode === 'flight') drawHorizon();
+    else if (S.mode === 'offroad') drawIncl();
+    else if (S.mode === 'marine') { drawMob(); drawAnc(); }
     else if (retraceOn) drawArrow();
-    if (glOn) glTick(ts); else drawMap(ts);
+    if (glOn) glTick(ts); else if (S.view !== 'follow') drawMap(ts);
     if (crewOpen) drawFinder();
+    if (ts - sparkT > 250) { sparkT = ts; drawSpark(); }
   }
 
   // ---------------- wiring ----------------
@@ -1367,12 +1656,57 @@
     document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + m));
     if (m === 'run') kal.reset();
-    ui();
+    if (m !== 'offroad' && tipOn) { tipOn = false; $('tipW').classList.remove('on'); }
+    liveGPS(); ui();
   }
   function setUnits(imp) { S.imperial = imp; $('uKm').classList.toggle('on', !imp); $('uMi').classList.toggle('on', imp); savePrefs(); ui(); }
-  function setView(v) { S.view = v; glKick = true; glUser = 0; document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); savePrefs(); }
+  function setView(v) {
+    S.view = v; glKick = true; glUser = 0;
+    if (v !== 'follow') { camPad = 0; if (gl) try { gl.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); } catch (e) {} }
+    document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); savePrefs();
+  }
 
-  document.querySelectorAll('.modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+  document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { audioOn(); setMode(b.dataset.m); });
+
+  // ---------- MARINE: MOB + ANCHOR WATCH ----------
+  const MOB_KEY = 'germanese_apex_mob_v1';
+  function mobUI() { $('mobBtn').classList.toggle('on', !!mob); $('mobBtn').textContent = mob ? '⚑ MOB ACTIVE · TAP TO CLEAR' : '⚑ MOB · MAN OVERBOARD'; }
+  $('mobBtn').onclick = () => {
+    audioOn();
+    if (mob) {
+      if (!confirm('Clear the MOB pin?')) return;
+      mob = null; try { localStorage.removeItem(MOB_KEY); } catch (e) {}
+      if (dest && dest.label === 'MOB') clearDest();
+      mobUI(); liveGPS(); return status('MOB pin cleared.');
+    }
+    if (!last) { liveGPS(); return status('MOB: no GPS fix yet — acquiring… tap again in a moment.'); }
+    mob = { lat: last.lat, lon: last.lon, t: Date.now() };
+    try { localStorage.setItem(MOB_KEY, JSON.stringify(mob)); } catch (e) {}
+    beep(1500, 0.5, 0.3); buzz([500, 100, 500]);
+    setDest(mob.lat, mob.lon, 'MOB'); mobUI(); sensors();
+    status('⚑ MOB PINNED ' + mob.lat.toFixed(5) + ', ' + mob.lon.toFixed(5) + ' at ' + new Date(mob.t).toLocaleTimeString() + ' — follow the red arrow back.');
+  };
+  $('ancBtn').onclick = async () => {
+    audioOn();
+    if (anchorOn) {
+      anchorOn = false; anchor = null; anchorAlarm = false; anchorDrift = 0; alarmUI();
+      if (!S.rec && !stealth && !navOn) keepAwake(false);
+      $('ancBtn').classList.remove('on'); $('ancBtn').textContent = '⚓ ANCHOR WATCH · OFF'; liveGPS(); return status('Anchor watch off.');
+    }
+    if (!last) { liveGPS(); return status('Anchor watch: no GPS fix yet — acquiring… tap again in a moment.'); }
+    anchor = { lat: last.lat, lon: last.lon }; anchorOn = true; anchorAlarm = false; anchorDrift = 0;
+    await keepAwake(true); liveGPS(); beep(990, 0.15);
+    $('ancBtn').classList.add('on'); $('ancBtn').textContent = '⚓ ANCHOR WATCH · ON · ' + ANCHOR_R + ' m';
+    status('Anchor dropped at ' + anchor.lat.toFixed(5) + ', ' + anchor.lon.toFixed(5) + ' — alarm sounds if the boat drifts > ' + ANCHOR_R + ' m. Keep this page open.');
+  };
+  mobUI();
+
+  // ---------- + STOP multi-stop waypoints ----------
+  $('stopBtn').onclick = () => {
+    if (!dest && !stopArm) return status('Pin a destination first — then + STOP adds via-points before it.');
+    stopArm = !stopArm; stopUI();
+    if (stopArm) status('+ STOP armed: tap the map, search, or use WORK / HOME to add a via-point.');
+  };
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
   document.querySelectorAll('.zero').forEach(b => b.onclick = zero);
   $('uKm').onclick = () => setUnits(false); $('uMi').onclick = () => setUnits(true);
@@ -1450,7 +1784,7 @@
     const f = qList[i]; if (!f) return;
     const c = f.geometry.coordinates, nm = qName(f.properties || {});
     $('q').value = nm; qShow(null, ''); $('q').blur();
-    setDest(c[1], c[0], nm); peekDest();
+    pickDest(c[1], c[0], nm); peekDest();
   }
   $('q').addEventListener('input', () => {
     clearTimeout(qT); const v = $('q').value.trim();
@@ -1467,7 +1801,7 @@
   function goPreset(k) {
     const p = X[k], K = k.toUpperCase();
     if (!p) return status('No ' + K + ' saved yet — pin it (or stand there) and tap SET next to ' + K + '.');
-    setDest(p.lat, p.lon, K); peekDest();
+    pickDest(p.lat, p.lon, K); peekDest();
   }
   function setPreset(k) {
     const s = dest || last, K = k.toUpperCase();
