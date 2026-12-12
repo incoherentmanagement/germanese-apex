@@ -202,6 +202,8 @@
              text-align:center; box-shadow:0 0 12px var(--cy); }
   #stopBtn.on { color:var(--bg); background:var(--cy); border-color:var(--cy); }
   #spark { height:auto; aspect-ratio:720/110; margin-top:6px; }
+  .obdbar { display:flex; align-items:center; gap:10px; margin:10px 0 6px; flex-wrap:wrap; }
+  #obdTag { font-size:11px; font-weight:700; letter-spacing:.06em; color:var(--mu); }
 </style>
 </head>
 <body>
@@ -234,6 +236,12 @@
     <div class="cell"><i>ROLL TILT</i><b id="dRoll">0.0°</b></div>
     <div class="cell"><i>PITCH / GRADE</i><b id="dPitch">0.0°</b></div>
     <div class="cell hot"><i>VERT G · BUMP</i><b id="dVert">+0.00</b></div>
+  </div>
+  <div class="obdbar"><button class="chip" id="obdBtn">OBD-II BLE</button><span id="obdTag">ECU · NOT CONNECTED</span></div>
+  <div class="grid">
+    <div class="cell"><i>ENGINE RPM</i><b id="eRpm">--</b></div>
+    <div class="cell"><i>COOLANT</i><b id="eCool">--</b></div>
+    <div class="cell"><i>BOOST · THROTTLE</i><b id="eBoost">--</b></div>
   </div>
   <div class="row">
     <canvas id="gball" width="240" height="240"></canvas>
@@ -424,6 +432,9 @@
 
   // ---------------- state ----------------
   const S = { mode: 'drive', imperial: false, view: 'holo', rec: false };
+  // OBD-II ELM327 BLE link state (see OBD-II section below)
+  const obd = { dev: null, rx: null, tx: null, buf: '', wait: null, on: false, busy: false, t: 0, n: 0, miss: {},
+                rpm: null, kmh: null, cool: null, map: null, thr: null };
   let pts = [], org = null, dist = 0, vmax = 0, steps = 0, gain = 0, maxAlt = null, elBase = 0, recStart = 0;
   let last = null, watchId = null, storedPending = null, lastSaveN = 0, lastSaveT = 0;
   // IMU
@@ -638,7 +649,8 @@
     const kmh = fix.v * 3.6, [x, y] = toXY(fix);
     dist = (lp ? lp.cd : 0) + d; vmax = Math.max(vmax, kmh);
     pts.push({ ts: fix.t, lat: fix.lat, lon: fix.lon, alt: fix.alt == null ? 0 : fix.alt, kmh, gx: gNow[0], gy: gNow[1],
-               roll, pitch, vg: vPeak, steps, mode: S.mode, x, y, cd: dist });
+               roll, pitch, vg: vPeak, steps, mode: S.mode, x, y, cd: dist,
+               rpm: obdLive() ? obd.rpm : null, cool: obdLive() ? obd.cool : null });
     vPeak = 0; mapCache = null;
     if (pts.length - lastSaveN >= 20 || Date.now() - lastSaveT > 15000) persist();
   }
@@ -742,9 +754,10 @@
     status('Downloaded ' + name);
   }
   function toCSV() {
-    const rows = ['timestamp,lat,lon,alt_m,speed_kmh,gx,gy,roll_deg,pitch_deg,vert_g,steps,mode'];
+    const rows = ['timestamp,lat,lon,alt_m,speed_kmh,gx,gy,roll_deg,pitch_deg,vert_g,steps,mode,rpm,coolant_c'];   // OBD columns appended (old readers keep working)
     for (const p of pts) rows.push([new Date(p.ts).toISOString(), p.lat.toFixed(7), p.lon.toFixed(7), p.alt.toFixed(1), p.kmh.toFixed(2),
-      p.gx.toFixed(3), p.gy.toFixed(3), p.roll.toFixed(2), p.pitch.toFixed(2), p.vg.toFixed(3), p.steps, MODE_TAG[p.mode]].join(','));
+      p.gx.toFixed(3), p.gy.toFixed(3), p.roll.toFixed(2), p.pitch.toFixed(2), p.vg.toFixed(3), p.steps, MODE_TAG[p.mode],
+      p.rpm == null ? '' : Math.round(p.rpm), p.cool == null ? '' : Math.round(p.cool)].join(','));
     return rows.join('\n') + '\n';
   }
   function toGPX() {
@@ -781,7 +794,7 @@
     else if (S.mode === 'marine') { const k = v * KTS; $('big').textContent = k < 10 ? k.toFixed(1) : Math.round(k); $('bigU').textContent = 'SOG · KTS'; }
     else { $('big').textContent = Math.round(spdU(kmh)); $('bigU').textContent = ({ flight: 'GROUND SPEED · ', offroad: '4×4 · ' }[S.mode] || '') + spdL(); }
     $('gpsTag').textContent = (last ? '±' + Math.round(last.acc) + ' m' : 'GPS --') + ' · ' + pts.length + ' PTS · ' + (imu ? 'IMU 60Hz' : 'IMU --') +
-                              (S.rec ? ' · ● REC' : '');
+                              (obdLive() ? ' · OBD' : '') + (S.rec ? ' · ● REC' : '');
     const rl = roll >= 0 ? 'R ' + roll.toFixed(1) + '°' : 'L ' + (-roll).toFixed(1) + '°';
     vShow *= 0.85;
     if (S.mode === 'drive') {
@@ -790,6 +803,7 @@
       $('dRoll').textContent = rl;
       $('dPitch').textContent = (pitch >= 0 ? '+' : '') + pitch.toFixed(1) + '° ' + Math.round(Math.tan(clamp(pitch, -60, 60) * rad) * 100) + '%';
       $('dVert').textContent = f2(vShow);
+      obdUI();
     } else if (S.mode === 'run') {
       const now = performance.now(); stepTimes = stepTimes.filter(t => now - t < 15000);
       $('rPace').textContent = paceTxt(v); $('rCad').textContent = (stepTimes.length * 4) + ' spm'; $('rSteps').textContent = steps;
@@ -1715,6 +1729,113 @@
                                $('rtBtn').textContent = retraceOn ? '✕ CLOSE RETRACE' : '⟲ RETRACE STEPS'; ui(); };
   $('rec').onclick = () => S.rec ? stop() : start();
   $('resume').onclick = resume;
+  // ---------------- OBD-II ECU (ELM327 over Web Bluetooth LE: UART services 0xFFF0 / 0xFFE0) ----------------
+  const OBD_SVC = [0xFFF0, 0xFFE0, 0x18F0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+  const OBD_PIDS = [['0C', 2, b => (b[0] * 256 + b[1]) / 4, 'rpm', 1], ['0D', 1, b => b[0], 'kmh', 1], ['0B', 1, b => b[0], 'map', 1],
+                    ['11', 1, b => b[0] * 100 / 255, 'thr', 1], ['05', 1, b => b[0] - 40, 'cool', 8]];   // [pid, bytes, decode, key, every Nth cycle]
+  function obdLive() { return obd.on && Date.now() - obd.t < 5000; }
+  function obdUI() {
+    const b = $('obdBtn'); if (!b) return;
+    b.classList.toggle('on', obd.on); b.textContent = obd.on ? '● OBD-II BLE · DISCONNECT' : obd.busy ? 'OBD-II BLE …' : 'OBD-II BLE';
+    $('obdTag').textContent = obd.on ? 'ECU ▸ ' + ((obd.dev && obd.dev.name) || 'ELM327') + (obdLive() ? ' · LIVE' : ' · WAITING FOR ECU')
+                                     : obd.busy ? 'CONNECTING…' : 'ECU · NOT CONNECTED';
+    const ok = obdLive();
+    $('eRpm').textContent = ok && obd.rpm != null ? Math.round(obd.rpm) : '--';
+    $('eCool').textContent = ok && obd.cool != null ? (S.imperial ? Math.round(obd.cool * 1.8 + 32) + '°F' : Math.round(obd.cool) + '°C') : '--';
+    let bt = '--';
+    if (ok && (obd.map != null || obd.thr != null)) {
+      const g = obd.map != null ? obd.map - 101.3 : null, sg = g != null && g >= 0 ? '+' : '';   // gauge boost = MAP - sea-level baro
+      bt = (g == null ? '' : S.imperial ? sg + (g * 0.145038).toFixed(1) + ' psi' : sg + (g / 100).toFixed(2) + ' bar') +
+           (obd.thr != null ? (g == null ? '' : ' · ') + Math.round(obd.thr) + '%' : '');
+    }
+    $('eBoost').textContent = bt;
+  }
+  function obdRx(e) {
+    const v = e.target.value; let s = '';
+    for (let i = 0; i < v.byteLength; i++) s += String.fromCharCode(v.getUint8(i));
+    obd.buf += s;
+    if (obd.buf.includes('>') && obd.wait) { const r = obd.buf, w = obd.wait; obd.buf = ''; obd.wait = null; w(r); }
+  }
+  function obdCmd(cmd, ms = 1500) {   // send one ELM327 command, resolve with the text up to the '>' prompt (or '' on timeout)
+    return new Promise(res => {
+      if (!obd.tx) return res('');
+      obd.buf = '';
+      const to = setTimeout(() => { if (obd.wait) { obd.wait = null; const r = obd.buf; obd.buf = ''; res(r); } }, ms);
+      obd.wait = r => { clearTimeout(to); res(r); };
+      const data = new TextEncoder().encode(cmd + '\r');
+      const w = obd.tx.properties.writeWithoutResponse && obd.tx.writeValueWithoutResponse ? obd.tx.writeValueWithoutResponse(data) : obd.tx.writeValue(data);
+      Promise.resolve(w).catch(() => { clearTimeout(to); obd.wait = null; res(''); });
+    });
+  }
+  function obdBytes(r, pid) {   // '41 0C 1A F8' / '410C1AF8' -> [0x1A, 0xF8]
+    const t = r.toUpperCase().replace(/[\s>]/g, ''), i = t.indexOf('41' + pid);
+    if (i < 0) return null;
+    const h = (t.slice(i + 4).match(/^[0-9A-F]+/) || [''])[0], out = [];
+    for (let j = 0; j + 1 < h.length; j += 2) out.push(parseInt(h.substr(j, 2), 16));
+    return out;
+  }
+  async function obdLoop() {
+    while (obd.on) {
+      for (const [pid, nb, fn, key, every] of OBD_PIDS) {
+        if (!obd.on) return;
+        if (obd.n % every) continue;
+        if ((obd.miss[pid] || 0) >= 4 && obd.n % 50) continue;          // unsupported PID: retry rarely
+        const b = obdBytes(await obdCmd('01' + pid, 1200), pid);
+        if (b && b.length >= nb) { obd[key] = fn(b); obd.t = Date.now(); obd.miss[pid] = 0; }
+        else obd.miss[pid] = (obd.miss[pid] || 0) + 1;
+      }
+      obd.n++; obdUI();
+      if (!obd.t || Date.now() - obd.t > 5000) await new Promise(r => setTimeout(r, 400));   // ECU silent (ignition off?): back off
+    }
+  }
+  async function obdConnect() {
+    if (obd.on || obd.busy) return obdDisconnect();
+    if (!navigator.bluetooth) {
+      status('OBD-II: this browser has no Web Bluetooth. iPhone Safari does not support it — open this page in the free Bluefy browser ' +
+             '(App Store) to pair an ELM327 BLE adapter. On Android, use Chrome.');
+      return;
+    }
+    if (!window.isSecureContext) { status('OBD-II: Web Bluetooth needs the page served over https (or localhost).'); return; }
+    obd.busy = true; obdUI();
+    try {
+      const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: OBD_SVC });
+      status('OBD-II: connecting to ' + (dev.name || 'adapter') + ' …');
+      const srv = await dev.gatt.connect(); let rx = null, tx = null;
+      for (const id of OBD_SVC) {
+        let svc; try { svc = await srv.getPrimaryService(id); } catch (e) { continue; }
+        for (const ch of await svc.getCharacteristics()) {
+          const p = ch.properties;
+          if (!rx && (p.notify || p.indicate)) rx = ch;
+          if (!tx && (p.write || p.writeWithoutResponse)) tx = ch;
+        }
+        if (rx && tx) break; rx = tx = null;
+      }
+      if (!rx || !tx) throw new Error('no ELM327 UART service (0xFFF0 / 0xFFE0) on ' + (dev.name || 'this device'));
+      await rx.startNotifications(); rx.addEventListener('characteristicvaluechanged', obdRx);
+      dev.addEventListener('gattserverdisconnected', obdLost);
+      Object.assign(obd, { dev, rx, tx, on: true, n: 0, miss: {}, t: 0 });
+      for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await obdCmd(c, c === 'ATZ' ? 2500 : 1200);
+      const r = await obdCmd('0100', 8000);                              // first request runs the protocol auto-search
+      obd.busy = false; obdUI();
+      status(/41\s*00/i.test(r) ? 'OBD-II ECU linked ▸ ' + (dev.name || 'ELM327') + ' · live RPM / coolant / boost / throttle.'
+                               : 'OBD-II adapter linked, ECU not answering yet — switch the ignition ON.');
+      obdLoop();
+    } catch (e) {
+      obd.busy = false; obdDisconnect(true);
+      status(e && e.name === 'NotFoundError' ? 'OBD-II pairing cancelled.' : 'OBD-II link failed ▸ ' + (e && e.message || e));
+    }
+  }
+  function obdLost() { if (obd.on) status('OBD-II adapter disconnected.'); obdDisconnect(true); }
+  function obdDisconnect(quiet) {
+    const was = obd.on; obd.on = false; obd.busy = false;
+    try { if (obd.rx) obd.rx.removeEventListener('characteristicvaluechanged', obdRx); } catch (e) {}
+    try { if (obd.dev) { obd.dev.removeEventListener('gattserverdisconnected', obdLost); if (obd.dev.gatt.connected) obd.dev.gatt.disconnect(); } } catch (e) {}
+    Object.assign(obd, { dev: null, rx: null, tx: null, wait: null, buf: '', rpm: null, kmh: null, cool: null, map: null, thr: null, t: 0 });
+    if (was && !quiet) status('OBD-II link closed.');
+    obdUI();
+  }
+  $('obdBtn').onclick = obdConnect; obdUI();
+
   $('csv').onclick = () => save(fname('csv'), toCSV(), 'text/csv');
   $('gpx').onclick = () => save(fname('gpx'), toGPX(), 'application/gpx+xml');
   $('clr').onclick = () => { if (confirm('Delete the route stored on this phone?')) { wipe(); ui(); status('Cleared.'); } };
