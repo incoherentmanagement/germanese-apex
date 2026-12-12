@@ -1,270 +1,1381 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#07090D">
-<title>Germanese Apex Mobile Logger</title>
-<style>
-  :root { --bg:#07090D; --pan:#0E1218; --line:#1E2530; --gd:#FFC800; --cy:#00E5FF; --rd:#E10600; --wh:#F5F7FA; --tx:#AEB4BE; --mu:#545A66; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; background:var(--bg); color:var(--wh); font-family:Bahnschrift, "DIN Alternate", "SF Pro Display", -apple-system, system-ui, sans-serif; }
-  body { padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px); min-height:100vh;
-         background-image:linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
-         background-size:32px 32px; background-attachment:fixed; }
-  header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--gd); padding-bottom:8px; }
-  .brand { font-weight:700; letter-spacing:.08em; color:var(--gd); font-size:15px; }
-  .badge { font-size:10px; border:1px solid var(--rd); color:var(--wh); padding:3px 7px; background:#2a0806; letter-spacing:.06em; }
-  .sub { color:var(--mu); font-size:11px; letter-spacing:.14em; margin:8px 0 12px; }
-  .speed { text-align:center; margin:4px 0 6px; }
-  .speed b { font-size:92px; line-height:1; font-variant-numeric:tabular-nums; color:var(--wh); }
-  .speed span { display:block; color:var(--mu); font-size:12px; letter-spacing:.2em; }
-  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
-  .cell { background:var(--pan); border:1px solid var(--line); padding:8px 10px; clip-path:polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-  .cell i { display:block; font-style:normal; color:var(--mu); font-size:10px; letter-spacing:.12em; }
-  .cell b { font-size:18px; font-variant-numeric:tabular-nums; }
-  .row { display:flex; gap:10px; margin-top:10px; align-items:stretch; }
-  canvas { background:var(--pan); border:1px solid var(--line); display:block; }
-  #gball { width:120px; height:120px; flex:none; }
-  #route { width:100%; height:180px; margin-top:10px; }
-  #rec { display:block; width:100%; margin:14px 0 10px; height:86px; border:2px solid var(--gd); background:#1a1500; color:var(--gd);
-         font:700 26px/1 inherit; font-family:inherit; letter-spacing:.14em; border-radius:4px; }
-  #rec.on { border-color:var(--rd); background:#2a0806; color:var(--wh); animation:pulse 1.2s infinite; }
-  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(225,6,0,.25); } }
-  .btns { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
-  .btns button { height:46px; background:var(--pan); color:var(--cy); border:1px solid var(--cy); font:700 13px inherit; font-family:inherit; letter-spacing:.08em; border-radius:3px; }
-  .btns button.warn { color:var(--rd); border-color:var(--rd); }
-  .btns button:disabled { opacity:.35; }
-  #status { margin-top:10px; font-size:11px; color:var(--tx); letter-spacing:.06em; min-height:30px; }
-  .meta { color:var(--mu); font-size:10px; line-height:1.5; margin-top:8px; }
-  .side { flex:1; display:grid; gap:8px; }
-</style>
-</head>
-<body>
-<header><div class="brand">GERMANESE APEX // MOBILE</div><div class="badge">@THEGERMANESECPT</div></header>
-<div class="sub">REAL ROAD // GPS LOGGER</div>
+"""
+GERMANESE APEX // TELEMETRY  (@THEGERMANESECPT) - Sim Racing Telemetry HUD for Windows 11
+Pure Python standard library (tkinter, socket, struct, mmap, ctypes, winsound, subprocess, json ...). No pip packages.
 
-<div class="speed"><b id="spd">0</b><span>KM/H</span></div>
+Windows:   1) Driver Arc Cluster (main)  2) Tire/Brake/Suspension Matrix  3) Pit Wall / Track / Strategy
+           Drag any window to any monitor. F11 toggles fullscreen on the focused window.
+Toolbar:   THEME chip · KM/H-MPH · °C-°F · PSI-BAR · VOICE/BEEP/MUTE race engineer · RESET LAYOUT
+Config:    config.json next to this script stores window positions/sizes, open state, theme, units, audio.
+Sources:   F1 UDP 20777 | Forza Data Out 5300 | OutGauge 4444 / OutSim 4123 (BeamNG, LFS)
+           Shared memory: AC/ACC, iRacing, rFactor 2 / LMU (rF2SharedMemoryMapPlugin), PCARS2 / AMS2
+           Falls back to a simulated hotlap demo (with 19 AI cars) when no sim is broadcasting.
+Spotter:   360° proximity radar ring (Demo traffic, F1 UDP car positions, iRacing CarLeftRight) + tactical flag banner.
+Timing:    relative standings strip (P / lap / gaps), lap CSV logger (Logs/lap_XXXX.csv), best-lap ghost input trace.
+Road:      IPHONE GPS source on UDP 5555 (JSON or CSV: lat, lon, alt_m, speed_kmh, gx, gy — e.g. SensorLog streaming).
+           Window 3 ▸ IMPORT ROAD (.CSV/.GPX) replays real drives (GermaneseMobile.html exports, lap CSVs) in 3D.
+"""
+import tkinter as tk, socket, struct, mmap, ctypes, math, threading, time, select, bisect, collections, traceback
+import json, os, sys, re, subprocess, csv
+import xml.etree.ElementTree as ET
+from tkinter import filedialog
+from ctypes import wintypes
+try: import winsound
+except ImportError: winsound = None
 
-<div class="grid">
-  <div class="cell"><i>ALTITUDE</i><b id="alt">--</b></div>
-  <div class="cell"><i>DISTANCE</i><b id="dist">0.00</b></div>
-  <div class="cell"><i>TIME</i><b id="dur">0:00</b></div>
-  <div class="cell"><i>LAT G</i><b id="glat">+0.00</b></div>
-  <div class="cell"><i>LON G</i><b id="glon">+0.00</b></div>
-  <div class="cell"><i>MAX SPD</i><b id="vmax">0</b></div>
-</div>
+BRAND, BADGE = 'GERMANESE APEX // TELEMETRY', '@THEGERMANESECPT'
 
-<div class="row">
-  <canvas id="gball" width="240" height="240"></canvas>
-  <div class="side">
-    <div class="cell"><i>POSITION</i><b id="pos" style="font-size:13px">--</b></div>
-    <div class="cell"><i>GPS ACC · SAMPLES · G-SOURCE</i><b id="acc" style="font-size:13px">-- · 0 · GPS</b></div>
-  </div>
-</div>
+BG, PANEL, GRID = '#070B10', '#0B121A', '#0C1620'
+CY, CYD, CYG = '#00E5FF', '#0A4A57', '#06262E'
+GD, RD = '#FFD600', '#FF2A4B'
+WH, TX, MU = '#E8FDFF', '#8FB3C4', '#3E5868'
+FONT = 'Bahnschrift'
+u = struct.unpack_from
 
-<canvas id="route" width="720" height="360"></canvas>
+# ------------------------------------------------------------------ helpers
+def clamp(v, a=0.0, b=1.0): return a if v < a else b if v > b else v
+def _rgb(c): return int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)
+def mix(c1, c2, f):
+    a, b, f = _rgb(c1), _rgb(c2), clamp(f)
+    return '#%02x%02x%02x' % tuple(int(a[i] + (b[i] - a[i]) * f) for i in range(3))
+def ramp(stops, v):
+    if v <= stops[0][0]: return stops[0][1]
+    for (v0, c0), (v1, c1) in zip(stops, stops[1:]):
+        if v <= v1: return mix(c0, c1, (v - v0) / (v1 - v0))
+    return stops[-1][1]
+TIRE_RAMP = [(40, '#1E4BFF'), (70, CY), (90, '#00FF9C'), (105, GD), (120, RD)]
+BRAKE_RAMP = [(80, '#1A222B'), (300, '#7A1E00'), (550, '#FF5A00'), (800, GD), (1000, '#FFFFFF')]
 
-<button id="rec">● START RECORDING</button>
-<div class="btns">
-  <button id="csv" disabled>EXPORT .CSV</button>
-  <button id="gpx" disabled>EXPORT .GPX</button>
-  <button id="clr" class="warn" disabled>CLEAR</button>
-</div>
-<div id="status">Ready. Tap START, allow Location + Motion access. Keep the screen on while driving.</div>
-<div class="meta">
-  Records GPS position, altitude, speed and G-forces fully offline on the phone. Export the file (Share ▸ Save to Files / AirDrop)
-  and load it on the PC with <b>Window 3 ▸ IMPORT ROAD (.CSV/.GPX)</b> in GermaneseApex.py.<br>
-  Safari only grants Location/Motion on <b>https://</b> pages. Mount the phone firmly; G-forces auto-align to the car after a few
-  accelerations/corners (until then they are derived from GPS).
-</div>
+# ------------------------------------------------------------------ themes & units
+#            BG          primary    highlight  redline    text-hi    text       muted
+THEMES = {'GERMANESE':  ('#07090D', '#FFC800', '#F5F7FA', '#E10600', '#F5F7FA', '#AEB4BE', '#545A66'),
+          'ARC CYAN':   ('#070B10', '#00E5FF', '#FFD600', '#FF2A4B', '#E8FDFF', '#8FB3C4', '#3E5868'),
+          'HELLDIVERS': ('#0A0A07', '#FFD600', '#00E5FF', '#FF3B1F', '#FFF8DC', '#C4BC8E', '#5E5A40'),
+          'EMERALD':    ('#050B08', '#00FF9D', '#E6FF5C', '#FF2A4B', '#EAFFF5', '#8FC4AE', '#3B6656')}
+def apply_theme(name):
+    global BG, PANEL, GRID, CY, CYD, CYG, GD, RD, WH, TX, MU
+    BG, CY, GD, RD, WH, TX, MU = THEMES[name]
+    PANEL, GRID, CYD, CYG = mix(BG, CY, .045), mix(BG, CY, .05), mix(BG, CY, .3), mix(BG, CY, .13)
 
-<script>
-(() => {
-  const $ = id => document.getElementById(id);
-  const KEY = 'germanese_apex_drive_v1';
-  let rec = false, watchId = null, wake = null, t0 = 0, pts = [], dist = 0, vmax = 0, last = null;
-  // ---- IMU state (device frame): gravity low-pass, learned forward / lateral axes, accumulator since last fix
-  let grav = null, fwd = null, lat = null, nF = 0, nL = 0, accSum = [0, 0, 0], accN = 0, gNow = [0, 0], gSrc = 'GPS';
+UNIT_ALT = {'speed': ('KM/H', 'MPH'), 'temp': ('°C', '°F'), 'press': ('PSI', 'BAR')}
+UNITS = {k: v[0] for k, v in UNIT_ALT.items()}
+def cv_spd(v): return v * .621371 if UNITS['speed'] == 'MPH' else v
+def cv_tmp(v): return None if v is None else v * 1.8 + 32 if UNITS['temp'] == '°F' else v
+def fmt_prs(v): return '%.2f' % (v * .0689476) if UNITS['press'] == 'BAR' else '%.1f' % v
 
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.pts && s.pts.length) { pts = s.pts; dist = s.dist || 0; vmax = s.vmax || 0; } } catch (e) {}
+FLAG_COL = {'GREEN': '#00FF9C', 'YELLOW': '#FFD600', 'BLUE': '#2D7BFF', 'RED': '#FF1E1E', 'BLACK': '#FFFFFF',
+            'WHITE': '#FFFFFF', 'CHECKERED': '#FFFFFF', 'PENALTY': '#FF7A00', 'ORANGE': '#FF7A00'}
+ACFLAG = {0: 'GREEN', 1: 'BLUE', 2: 'YELLOW', 3: 'BLACK', 4: 'WHITE', 5: 'CHECKERED', 6: 'PENALTY', 7: 'GREEN', 8: 'ORANGE'}
+F1FLAG = {0: 'GREEN', 1: 'GREEN', 2: 'BLUE', 3: 'YELLOW', 4: 'RED'}
+BANNER = {'GREEN': 'GREEN  //  TRACK CLEAR', 'YELLOW': 'YELLOW CAUTION  //  NO OVERTAKING',
+          'BLUE': 'BLUE FLAG  //  FASTER CAR APPROACHING', 'BLACK': 'BLACK FLAG  //  REPORT TO PIT LANE',
+          'CHECKERED': 'CHEQUERED  //  SESSION COMPLETE', 'RED': 'RED FLAG  //  SESSION STOPPED',
+          'WHITE': 'WHITE FLAG  //  SLOW CAR ON TRACK', 'PENALTY': 'PENALTY  //  SERVE DRIVE-THROUGH',
+          'ORANGE': 'MEATBALL  //  PIT FOR REPAIRS'}
+AMBER = '#FFA000'
+AI_NAMES = ('NOV', 'KAI', 'REX', 'ZED', 'ORI', 'VEX', 'LUX', 'JAX', 'ARC', 'NYX', 'SOL', 'TAO', 'UMA', 'IKE', 'FIN',
+            'RAY', 'OZY', 'QUI', 'HAL')
+def irflag(f):
+    return ('RED' if f & 0x10 else 'BLACK' if f & 0x10000 else 'CHECKERED' if f & 0x1 else 'YELLOW' if f & 0xC108
+            else 'BLUE' if f & 0x20 else 'WHITE' if f & 0x2 else 'GREEN')
 
-  const v3 = {
-    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
-    mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
-    len: a => Math.hypot(a[0], a[1], a[2]),
-    nrm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
-    lerp: (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f],
-  };
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const R = 6371008.8, rad = Math.PI / 180;
-  const metres = (a, b) => { const x = (b.lon - a.lon) * rad * Math.cos(a.lat * rad) * R, y = (b.lat - a.lat) * rad * R; return Math.hypot(x, y); };
-  const bearing = (a, b) => Math.atan2((b.lat - a.lat), (b.lon - a.lon) * Math.cos(a.lat * rad));
+def ftime(t):
+    if t is None or t <= 0 or t > 36000: return '-:--.---'
+    m, s = divmod(t, 60); return '%d:%06.3f' % (m, s)
+def fnum(v, f='%.0f', d='--'): return d if v is None else f % v
+def interp(ref, rd, d):
+    i = bisect.bisect_left(rd, d)
+    if i <= 0: return ref[0][1]
+    if i >= len(rd): return ref[-1][1]
+    (d0, t0), (d1, t1) = ref[i - 1], ref[i]
+    return t0 + (t1 - t0) * (d - d0) / ((d1 - d0) or 1)
 
-  function onMotion(e) {
-    const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
-    const ag = [g.x, g.y, g.z];
-    grav = grav ? v3.lerp(grav, ag, 0.04) : ag;
-    const a = (e.acceleration && e.acceleration.x != null) ? [e.acceleration.x, e.acceleration.y, e.acceleration.z] : v3.sub(ag, grav);
-    const gd = v3.nrm(grav), h = v3.sub(a, v3.mul(gd, v3.dot(a, gd)));          // horizontal (car-plane) acceleration
-    accSum = [accSum[0] + h[0], accSum[1] + h[1], accSum[2] + h[2]]; accN++;
-  }
+# ------------------------------------------------------------------ unified telemetry state
+class State:
+    def __init__(s): s.reset('DEMO')
+    def reset(s, src):
+        s.source, s.prov = src, set()
+        s.rpm = s.speed = s.throttle = s.brake = s.clutch = s.steer = s.gx = s.gy = 0.0
+        s.gear, s.max_rpm, s.led = 0, 7000.0, None
+        s.abs = s.tc = s.drs = s.pit = False; s.flag = None
+        s.tire_t = [[0.0] * 3 for _ in range(4)]            # per wheel FL FR RL RR: inner, mid, outer
+        s.psi, s.wear, s.brake_t, s.susp, s.ride = [0.0] * 4, [100.0] * 4, [0.0] * 4, [0.5] * 4, [0.0] * 4
+        s.cur = s.last = s.best = s.delta = s.frac = None; s.sector = 0
+        s.splits, s.last_splits, s.best_splits = [None] * 3, [None] * 3, [None] * 3
+        s.fuel = s.fuel_cap = s.fpl = s.fuel0 = s.oil = s.water = s.ers = s.track_t = s.air_t = None
+        s.x = s.z = s.y = None; s.path, s.map, s.markers, s.mapping = [], None, {}, False
+        s.dist, s.trace, s.ref, s.ref_d, s.sec_t0, s.nlap = 0.0, [], None, None, 0.0, 0
+        s.opps, s.spot, s.radar, s.side, s.stand = [], None, [], (False, False), []
+        s.pos = s.lapn = s.hdg = s.alt = None; s.rows, s.ghost = [], None
 
-  function onFix(p) {
-    const c = p.coords, now = p.timestamp || Date.now();
-    const fix = { lat: c.latitude, lon: c.longitude, alt: c.altitude, acc: c.accuracy, t: now };
-    let v = (c.speed != null && c.speed >= 0) ? c.speed : null, gxGps = 0, gyGps = 0;
-    if (last) {
-      const dt = Math.max((now - last.t) / 1000, 0.05), d = metres(last, fix);
-      if (v == null) v = d / dt;
-      if (rec && (c.accuracy || 99) < 50) dist += d;
-      gyGps = clamp((v - last.v) / dt / 9.81, -2.5, 2.5);
-      if (d > 1 && last.hdg != null) {
-        const hd = bearing(last, fix); let dh = hd - last.hdg; dh = (dh + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-        gxGps = clamp(v * dh / dt / 9.81, -2.5, 2.5); fix.hdg = hd;
-      } else fix.hdg = d > 1 ? bearing(last, fix) : last.hdg;
-    } else fix.hdg = null;
-    v = v || 0; fix.v = v;
-    // ---- IMU: average horizontal accel since last fix, learn car axes from GPS-confirmed events
-    let gx = gxGps, gy = gyGps;
-    if (accN > 0) {
-      const h = v3.mul(accSum, 1 / accN); accSum = [0, 0, 0]; accN = 0;
-      if (Math.abs(gyGps) > 0.15 && v3.len(h) > 1.2) { const t = v3.nrm(v3.mul(h, Math.sign(gyGps))); fwd = fwd ? v3.nrm(v3.lerp(fwd, t, 0.15)) : t; nF++; }
-      if (fwd && Math.abs(gxGps) > 0.2 && v3.len(h) > 1.2) {
-        const perp = v3.sub(h, v3.mul(fwd, v3.dot(h, fwd)));
-        if (v3.len(perp) > 0.8) { const t = v3.nrm(v3.mul(perp, Math.sign(gxGps))); lat = lat ? v3.nrm(v3.lerp(lat, t, 0.15)) : t; nL++; }
-      }
-      if (fwd && lat && nF >= 6 && nL >= 6) { gy = v3.dot(h, fwd) / 9.81; gx = v3.dot(h, lat) / 9.81; gSrc = 'IMU'; }
-    }
-    gNow = [gNow[0] * 0.4 + gx * 0.6, gNow[1] * 0.4 + gy * 0.6];
-    last = fix;
-    if (rec) {
-      const kmh = v * 3.6; vmax = Math.max(vmax, kmh);
-      pts.push({ t: (now - t0) / 1000, iso: new Date(now).toISOString(), lat: fix.lat, lon: fix.lon,
-                 alt: fix.alt == null ? 0 : fix.alt, kmh, gx: gNow[0], gy: gNow[1], acc: fix.acc || 0 });
-      if (pts.length % 10 === 0) persist();
-    }
-    render(fix);
-  }
+# ------------------------------------------------------------------ UDP protocol parsers
+def parse_forza(d):
+    n = len(d)
+    if n not in (232, 311, 324, 331) or not u('<i', d, 0)[0]: return None
+    mx, _, rpm = u('<3f', d, 8); ax, _, az = u('<3f', d, 20)
+    r = dict(rpm=rpm, max_rpm=mx or None, gx=ax / 9.81, gy=az / 9.81, susp=[clamp(v) for v in u('<4f', d, 68)])
+    if n == 232: return r
+    o = 244 if n == 324 else 232                         # Horizon inserts 12 bytes before the dash block
+    px, py, pz, spd = u('<4f', d, o); tf = u('<4f', d, o + 24); fuel, = u('<f', d, o + 44)
+    best, last, cur = u('<3f', d, o + 52)
+    _, _, ac, br, cl, _, g, st = u('<HBBBBBBb', d, o + 68)
+    r.update(x=px, y=py, z=pz, speed=spd * 3.6, tire_t=[[(t - 32) / 1.8] * 3 for t in tf], fuel=fuel * 100, fuel_cap=100.0,
+             cur=cur, last=last or None, best=best or None, throttle=ac / 255, brake=br / 255, clutch=cl / 255,
+             gear=-1 if g == 0 else g, steer=st / 127)
+    if n == 331: r['wear'] = [100 * (1 - w) for w in u('<4f', d, 311)]
+    return r
 
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify({ pts, dist, vmax })); } catch (e) { status('Storage full — export now.'); } }
-  function status(s) { $('status').textContent = s; }
-  const f2 = v => (v >= 0 ? '+' : '') + v.toFixed(2);
+def parse_og(d):
+    n = len(d)
+    if n in (92, 96):                                    # OutGauge
+        v = u('<I4sHBBfffffffIIfff', d)
+        _, _, _, g, _, spd, rpm, _, eng, fuel, _, oil, _, sh, thr, brk, clu = v
+        return dict(speed=spd * 3.6, rpm=rpm, gear=g - 1, water=eng, fuel=fuel * 100, fuel_cap=100.0, oil=oil,
+                    throttle=thr, brake=brk, clutch=clu, abs=bool(sh & 1024), tc=bool(sh & 16), pit=bool(sh & 8))
+    if n in (64, 68):                                    # OutSim
+        v = u('<I3f3f3f3f3i', d); h, ax, ay, px, py = v[4], v[7], v[8], v[13], v[14]
+        ch, sh = math.cos(h), math.sin(h)
+        return dict(x=px / 65536, z=py / 65536, y=v[15] / 65536, gx=(ax * ch + ay * sh) / 9.81, gy=(-ax * sh + ay * ch) / 9.81)
+    return None
 
-  function render(fix) {
-    $('spd').textContent = fix ? Math.round(fix.v * 3.6) : 0;
-    $('alt').textContent = fix && fix.alt != null ? Math.round(fix.alt) + ' m' : '--';
-    $('dist').textContent = (dist / 1000).toFixed(2);
-    $('vmax').textContent = Math.round(vmax);
-    $('glat').textContent = f2(gNow[0]); $('glon').textContent = f2(gNow[1]);
-    $('pos').textContent = fix ? fix.lat.toFixed(5) + ', ' + fix.lon.toFixed(5) : '--';
-    $('acc').textContent = (fix && fix.acc ? '±' + Math.round(fix.acc) + ' m' : '--') + ' · ' + pts.length + ' · ' + gSrc;
-    const s = pts.length ? pts[pts.length - 1].t : 0;
-    $('dur').textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-    ['csv', 'gpx', 'clr'].forEach(id => $(id).disabled = rec || !pts.length);
-    drawG(); drawRoute();
-  }
+F1W = (2, 3, 0, 1)                                       # F1 order RL RR FL FR -> FL FR RL RR
+def parse_f1(d):
+    if len(d) < 29: return None
+    fmt = u('<H', d, 0)[0]
+    if not 2021 <= fmt <= 2035: return None
+    hs, pid, pc = (29, d[6], d[27]) if fmt >= 2023 else (24, d[5], d[22])
+    if pc > 21: return {}
+    if pid == 0:
+        o = hs + pc * 60; px, py, pz = u('<3f', d, o); glat, glon = u('<2f', d, o + 36)
+        r = dict(x=px, y=py, z=pz, gx=glat, gy=glon)
+        if len(d) >= hs + 22 * 60:                         # every car's world position -> spotter radar
+            r['opps'] = [(i, q[0], q[2]) for i in range(22) if i != pc for q in (u('<3f', d, hs + i * 60),) if q[0] or q[2]]
+        if fmt <= 2022 and len(d) >= hs + 1336:
+            sp = u('<4f', d, hs + 1320); r['susp'] = [clamp(.5 + sp[i] / 80) for i in F1W]
+        return r
+    if pid == 13 and len(d) >= hs + 16:
+        sp = u('<4f', d, hs); return dict(susp=[clamp(.5 + sp[i] / 80) for i in F1W])
+    if pid == 6:
+        v = u('<HfffBbHBBH4H4B4BH4f', d, hs + pc * 60); bt, st, p = v[10:14], v[14:18], v[23:27]
+        return dict(speed=v[0], throttle=v[1], steer=v[2], brake=v[3], clutch=v[4] / 100, gear=v[5], rpm=v[6],
+                    drs=bool(v[7]), led=v[8] / 100, brake_t=[bt[i] for i in F1W], tire_t=[[st[i]] * 3 for i in F1W],
+                    water=v[22], psi=[p[i] for i in F1W])
+    if pid == 2:
+        rs = (len(d) - hs - 2) // 22; o = hs + pc * rs; last, cur = u('<II', d, o)
+        r = dict(last=last / 1000 or None, cur=cur / 1000)
+        po = 24 if fmt <= 2022 else 30 if fmt == 2023 else 32           # carPosition offset (totalDistance = po - 8)
+        if rs >= po + 2:
+            me = u('<f', d, o + po - 8)[0]
+            cars = sorted((d[hs + i * rs + po], i, u('<f', d, hs + i * rs + po - 8)[0]) for i in range(22))
+            r['stand_m'] = [(p, 'YOU' if i == pc else 'CAR %02d' % (i + 1), td - me, i == pc) for p, i, td in cars if p > 0]
+            r['pos'], r['lapn'] = d[o + po] or None, d[o + po + 1] or None
+        return r
+    if pid == 7:
+        o = hs + pc * ((len(d) - hs) // 22); tc, ab, _, _, pit = u('<5B', d, o)
+        fuel, cap, _ = u('<3f', d, o + 5); mx, = u('<H', d, o + 17); ers, = u('<f', d, o + (37 if fmt >= 2023 else 29))
+        fl, = u('<b', d, o + 28)
+        return dict(tc=tc > 0, abs=ab > 0, pit=pit == 1, fuel=fuel, fuel_cap=cap, max_rpm=mx or None, ers=ers / 4e6 * 100,
+                    flag=F1FLAG.get(fl))
+    if pid == 10:
+        w = u('<4f', d, hs + pc * ((len(d) - hs) // 22)); return dict(wear=[100 - w[i] for i in F1W])
+    if pid == 1:
+        _, tt, at = u('<Bbb', d, hs); return dict(track_t=tt, air_t=at)
+    return {}
 
-  function drawG() {
-    const c = $('gball'), x = c.getContext('2d'), W = c.width, m = W / 2, r = W * 0.44;
-    x.clearRect(0, 0, W, W); x.lineWidth = 2;
-    for (let k = 1; k <= 3; k++) { x.strokeStyle = k === 3 ? '#00E5FF' : '#1E2530'; x.beginPath(); x.arc(m, m, r * k / 3, 0, 7); x.stroke(); }
-    x.strokeStyle = '#1E2530'; x.beginPath(); x.moveTo(m - r, m); x.lineTo(m + r, m); x.moveTo(m, m - r); x.lineTo(m, m + r); x.stroke();
-    const px = m + clamp(gNow[0], -1.5, 1.5) / 1.5 * r, py = m - clamp(gNow[1], -1.5, 1.5) / 1.5 * r;
-    x.fillStyle = 'rgba(255,200,0,.25)'; x.beginPath(); x.arc(px, py, 16, 0, 7); x.fill();
-    x.fillStyle = '#FFC800'; x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill();
-    x.fillStyle = '#545A66'; x.font = '18px sans-serif'; x.fillText('1.5G', m + r * 0.72, m - r * 0.72);
-  }
+# ------------------------------------------------------------------ shared memory readers
+try:
+    K32 = ctypes.windll.kernel32
+    K32.OpenFileMappingW.restype = wintypes.HANDLE
+    K32.OpenFileMappingW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    K32.CloseHandle.argtypes = [wintypes.HANDLE]
+except Exception:
+    K32 = None
 
-  function drawRoute() {
-    const c = $('route'), x = c.getContext('2d'), W = c.width, H = c.height;
-    x.clearRect(0, 0, W, H);
-    if (pts.length < 2) { x.fillStyle = '#545A66'; x.font = '24px sans-serif'; x.textAlign = 'center'; x.fillText('ROUTE TRACE', W / 2, H / 2); return; }
-    let a = Infinity, b = -Infinity, cc = Infinity, d = -Infinity, vmx = 1;
-    const step = Math.max(1, Math.floor(pts.length / 1500)), P = [];
-    for (let i = 0; i < pts.length; i += step) P.push(pts[i]);
-    const k = Math.cos(pts[0].lat * rad);
-    for (const p of P) { const X = p.lon * k, Y = p.lat; a = Math.min(a, X); b = Math.max(b, X); cc = Math.min(cc, Y); d = Math.max(d, Y); vmx = Math.max(vmx, p.kmh); }
-    const s = Math.min((W - 30) / ((b - a) || 1e-9), (H - 30) / ((d - cc) || 1e-9)), ox = (W - (b - a) * s) / 2, oy = (H - (d - cc) * s) / 2;
-    const XY = p => [ox + (p.lon * k - a) * s, H - oy - (p.lat - cc) * s];
-    x.lineWidth = 4; x.lineCap = 'round';
-    for (let i = 1; i < P.length; i++) {
-      const f = P[i].kmh / vmx; x.strokeStyle = P[i].gy < -0.3 ? '#E10600' : `hsl(${48 + f * 140}, 100%, 55%)`;
-      x.beginPath(); x.moveTo(...XY(P[i - 1])); x.lineTo(...XY(P[i])); x.stroke();
-    }
-    const e = XY(P[P.length - 1]); x.fillStyle = '#fff'; x.beginPath(); x.arc(e[0], e[1], 7, 0, 7); x.fill();
-  }
+def shm_open(name, size):
+    """Open an EXISTING named mapping read-only (probe first so we never create one)."""
+    if not K32: return None
+    h = K32.OpenFileMappingW(4, False, name)              # FILE_MAP_READ
+    if not h: return None
+    K32.CloseHandle(h)
+    try: return mmap.mmap(-1, size, tagname=name, access=mmap.ACCESS_READ)
+    except Exception: return None
 
-  async function start() {
-    if (!('geolocation' in navigator)) return status('No geolocation in this browser.');
-    if (!window.isSecureContext) status('Warning: page is not https — Safari may block Location/Motion.');
-    try {   // iOS 13+: motion permission must be requested inside the tap
-      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-        if (await DeviceMotionEvent.requestPermission() !== 'granted') gSrc = 'GPS';
-      }
-      window.addEventListener('devicemotion', onMotion);
-    } catch (e) { gSrc = 'GPS'; }
-    if (pts.length && !confirm('Append to the existing recording? (Cancel = start a new one)')) { pts = []; dist = 0; vmax = 0; }
-    t0 = Date.now() - (pts.length ? pts[pts.length - 1].t * 1000 : 0);
-    rec = true; last = null;
-    watchId = navigator.geolocation.watchPosition(onFix, err => status('GPS error: ' + err.message), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
-    try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
-    $('rec').classList.add('on'); $('rec').textContent = '■ STOP RECORDING'; status('Recording… keep this page open and the screen on.');
-    render(null);
-  }
+class ShmReader:
+    label, maps = '', ()
+    def __init__(s): s.m, s.next_try, s.tick, s.tick_t = None, 0, None, 0
+    def on_open(s): pass
+    def open(s):
+        ms = [shm_open(n, z) for n, z in s.maps]
+        if all(ms):
+            s.m = ms
+            try: s.on_open(); return True
+            except Exception: s.close()
+        else:
+            for x in ms:
+                if x: x.close()
+        return False
+    def close(s):
+        for x in s.m or (): x.close()
+        s.m = None
+    def poll(s, now):
+        if not s.m:
+            if now < s.next_try: return None
+            s.next_try = now + 1.5
+            if not s.open(): return None
+            s.tick_t = now
+        try: tick, r = s.read()
+        except Exception: s.close(); return None
+        if tick != s.tick: s.tick, s.tick_t = tick, now
+        elif now - s.tick_t > 3: s.close(); return None   # sim gone / mapping stale
+        return r if now - s.tick_t < 1.0 else None
 
-  function stop() {
-    rec = false;
-    if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null;
-    window.removeEventListener('devicemotion', onMotion);
-    try { wake && wake.release(); } catch (e) {} wake = null;
-    persist();
-    $('rec').classList.remove('on'); $('rec').textContent = '● START RECORDING';
-    status(pts.length + ' samples saved on this phone. Export as .CSV or .GPX.');
-    render(last);
-  }
+class ACReader(ShmReader):
+    label = 'AC / ACC'
+    maps = (('Local\\acpmf_physics', 420), ('Local\\acpmf_graphics', 272), ('Local\\acpmf_static', 420))
+    gx = None
+    def on_open(s):
+        b = s.m[2][:420]; s.maxrpm, = u('<i', b, 412); s.cap, = u('<f', b, 416)
+        s.gx = shm_open('Local\\acpmf_graphics', 1228)          # ACC's longer graphics page (flag @1224), optional
+    def close(s):
+        if s.gx: s.gx.close(); s.gx = None
+        super().close()
+    def read(s):
+        b, g = s.m[0][:420], s.m[1][:272]; pid, = u('<i', b, 0)
+        if u('<i', g, 4)[0] == 0: return pid, None
+        gas, brk, fuel = u('<3f', b, 4); gear, rpm = u('<2i', b, 16); steer, kmh = u('<2f', b, 24)
+        ag, psi, wear, core, sus = u('<3f', b, 44), u('<4f', b, 88), u('<4f', b, 120), u('<4f', b, 152), u('<4f', b, 184)
+        drs, tc = u('<2f', b, 200); pit, = u('<i', b, 248); ab, kers = u('<2f', b, 252); rh = u('<2f', b, 268)
+        air, road = u('<2f', b, 288); bt = u('<4f', b, 348); clu, = u('<f', b, 364)
+        ti, tm, to = u('<4f', b, 368), u('<4f', b, 384), u('<4f', b, 400)
+        cur, last, best = u('<3i', g, 140); sec, = u('<i', g, 164); frac, = u('<f', g, 248)
+        ok = lambda ms: ms / 1000 if 0 < ms < 3600000 else None
+        r = dict(throttle=gas, brake=brk, fuel=fuel, fuel_cap=s.cap or None, gear=gear - 1, rpm=rpm, max_rpm=s.maxrpm or None,
+                 steer=steer, speed=kmh, gx=ag[0], gy=ag[2], psi=list(psi), wear=list(wear) if wear[0] > 1 else None,
+                 tire_t=[[ti[i], tm[i], to[i]] if tm[i] > 1 else [core[i]] * 3 for i in range(4)], brake_t=list(bt),
+                 susp=[clamp(x / .12) for x in sus], ride=[rh[0] * 1000] * 2 + [rh[1] * 1000] * 2, drs=drs > 0, tc=tc > 0,
+                 abs=ab > 0, pit=pit == 1, ers=kers * 100 if kers else None, air_t=air, track_t=road, clutch=clu,
+                 cur=ok(cur), last=ok(last), best=ok(best), sector=sec, frac=frac)
+        if not 0 <= u('<i', g, 252)[0] <= 128:                # AC: car coords here (ACC: activeCars int)
+            x, y, z = u('<3f', g, 252); r.update(x=x, y=y, z=z, flag=ACFLAG.get(u('<i', g, 268)[0]))
+        elif s.gx: r['flag'] = ACFLAG.get(u('<i', s.gx, 1224)[0])
+        return pid, r
 
-  const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; };
+class IRReader(ShmReader):
+    label, maps = 'iRACING', (('Local\\IRSDKMemMapFileName', 112),)
+    TYP = {1: '?', 2: 'i', 3: 'I', 4: 'f', 5: 'd'}
+    def on_open(s):
+        h = s.m[0][:112]; nv, vho, nb, bl = u('<4i', h, 24)
+        size = max(vho + nv * 144, max(u('<i', h, 52 + 16 * i)[0] for i in range(nb)) + bl)
+        s.m[0].close(); m = shm_open(s.maps[0][0], size)
+        if not m: raise OSError
+        s.m, s.v, s.base = [m], {}, 0
+        for i in range(nv):
+            o = vho + i * 144; t, off, cnt = u('<3i', m, o)
+            s.v[m[o + 16:o + 48].split(b'\0')[0].decode('latin-1')] = (t, off, cnt)
+    def g(s, name, d=None):
+        if name not in s.v: return d
+        t, off = s.v[name][:2]; f = s.TYP.get(t)
+        return u('<' + f, s.m[0], s.base + off)[0] if f else d
+    def ga(s, name, n=64):                                       # CarIdx* arrays
+        if name not in s.v: return []
+        t, off, cnt = s.v[name]; f = s.TYP.get(t)
+        return list(u('<%d%s' % (min(cnt, n), f), s.m[0], s.base + off)) if f else []
+    def read(s):
+        m = s.m[0]; st, = u('<i', m, 4); nb, = u('<i', m, 32)
+        tick, s.base = max(u('<2i', m, 48 + 16 * i) for i in range(nb))
+        if not st & 1: return tick, None
+        g = s.g; tt, psi, wear, sus, ride = [], [], [], [], []
+        for i, p in enumerate(('LF', 'RF', 'LR', 'RR')):
+            L, M, R = g(p + 'tempCL', 0), g(p + 'tempCM', 0), g(p + 'tempCR', 0)
+            tt.append([R, M, L] if i % 2 == 0 else [L, M, R])
+            psi.append(g(p + 'pressure', 0) * .145038); wear.append(100 * sum(g(p + 'wear' + k, 1) for k in 'LMR') / 3)
+            sus.append(clamp(g(p + 'shockDefl', .05) / .1)); ride.append(g(p + 'rideHeight', 0) * 1000)
+        ers = g('EnergyERSBatteryPct')
+        r = dict(rpm=g('RPM', 0), speed=g('Speed', 0) * 3.6, gear=g('Gear', 0), throttle=g('Throttle', 0),
+                          brake=g('Brake', 0), clutch=1 - g('Clutch', 1),
+                          steer=-g('SteeringWheelAngle', 0) / (g('SteeringWheelAngleMax', 0) or 7.85),
+                          gx=g('LatAccel', 0) / 9.81, gy=g('LongAccel', 0) / 9.81, frac=g('LapDistPct'),
+                          cur=g('LapCurrentLapTime'), last=g('LapLastLapTime'), best=g('LapBestLapTime'),
+                          delta=g('LapDeltaToBestLap') if g('LapDeltaToBestLap_OK') else None, fuel=g('FuelLevel'),
+                          oil=g('OilTemp'), water=g('WaterTemp'), track_t=g('TrackTempCrew', g('TrackTemp')),
+                          air_t=g('AirTemp'), abs=bool(g('BrakeABSactive', False)), pit=bool(g('EngineWarnings', 0) & 0x10),
+                          drs=g('DRS_Status', 0) == 3, ers=ers * 100 if ers is not None else None,
+                          flag=irflag(int(g('SessionFlags', 0) or 0)),
+                          tire_t=tt, psi=psi, wear=wear, susp=sus, ride=ride)
+        # relative standings by lap progress + built-in spotter (CarLeftRight)
+        me, lt = int(g('PlayerCarIdx', 0) or 0), g('LapBestLapTime', 0) or g('LapLastLapTime', 0) or 90.0
+        laps, pct = s.ga('CarIdxLap'), s.ga('CarIdxLapDistPct'); nn = min(len(laps), len(pct))
+        if 0 <= me < nn and pct[me] >= 0:
+            mine = laps[me] + pct[me]
+            prog = sorted(((laps[i] + pct[i], i) for i in range(nn) if pct[i] >= 0 and laps[i] >= 0), reverse=True)
+            r['stand'] = [(k + 1, 'YOU' if i == me else '#%d' % i, (v - mine) * lt, i == me) for k, (v, i) in enumerate(prog)]
+            r['pos'] = next((k + 1 for k, (_, i) in enumerate(prog) if i == me), None)
+        clr = int(g('CarLeftRight', 0) or 0)
+        r.update(lapn=g('Lap'), spot=(clr in (2, 4, 5), clr in (3, 4, 6)))
+        return tick, r
 
-  async function save(name, text, mime) {
-    const blob = new Blob([text], { type: mime });
-    try {
-      const file = new File([blob], name, { type: mime });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return status('Shared ' + name); }
-    } catch (e) { if (e && e.name === 'AbortError') return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    status('Downloaded ' + name);
-  }
+class RF2Reader(ShmReader):
+    label, maps = 'rF2 / LMU', (('$rFactor2SMMP_Telemetry$', 16 + 1888),)
+    def read(s):
+        b = s.m[0][:1904]; vb, = u('<I', b, 0)
+        if u('<i', b, 12)[0] < 1: return vb, None
+        o = 16; et, = u('<d', b, o + 12); ls, = u('<d', b, o + 24)
+        px, py, pz = u('<3d', b, o + 160); lv = u('<3d', b, o + 184); la = u('<3d', b, o + 208)
+        gear, = u('<i', b, o + 352); rpm, water, oil = u('<3d', b, o + 356); thr, brk, st, clu = u('<4d', b, o + 420)
+        fuel, mx = u('<2d', b, o + 524); sec, = u('<i', b, o + 600); cap, = u('<d', b, o + 608); bc, = u('<d', b, o + 696)
+        tt, psi, wear, bt, sus, ride = [], [], [], [], [], []
+        for i in range(4):
+            w = o + 848 + i * 260; dfl, rh, _, btmp = u('<4d', b, w); p, = u('<d', b, w + 120)
+            l, c, r = (t - 273.15 for t in u('<3d', b, w + 128)); we, = u('<d', b, w + 152)
+            tt.append([r, c, l] if i % 2 == 0 else [l, c, r]); psi.append(p * .145038); wear.append(we * 100)
+            bt.append(btmp); sus.append(clamp(dfl / .12)); ride.append(rh * 1000)
+        return vb, dict(x=px, y=py, z=pz, speed=math.sqrt(sum(v * v for v in lv)) * 3.6, gx=-la[0] / 9.81, gy=-la[2] / 9.81,
+                        gear=gear, rpm=rpm, water=water, oil=oil, throttle=thr, brake=brk, steer=st, clutch=clu,
+                        fuel=fuel, fuel_cap=cap or None, max_rpm=mx or None, sector=(sec + 2) % 3, pit=bool(b[o + 604]),
+                        drs=bool(b[o + 617]), cur=et - ls, ers=bc * 100 if 0 < bc <= 1 else None,
+                        tire_t=tt, psi=psi, wear=wear, brake_t=bt, susp=sus, ride=ride)
 
-  function toCSV() {
-    const rows = ['t_s,time_iso,lat,lon,alt_m,speed_kmh,gx,gy,acc_m'];
-    for (const p of pts) rows.push([p.t.toFixed(3), p.iso, p.lat.toFixed(7), p.lon.toFixed(7), p.alt.toFixed(1),
-                                    p.kmh.toFixed(2), p.gx.toFixed(3), p.gy.toFixed(3), p.acc.toFixed(1)].join(','));
-    return rows.join('\n') + '\n';
-  }
+class PC2Reader(ShmReader):
+    label, maps = 'PCARS2 / AMS2', (('$pcars2$', 7400),)
+    def read(s):
+        b = s.m[0][:7400]; seq, = u('<I', b, 7320)
+        if u('<I', b, 8)[0] not in (2, 3, 4, 5): return seq, None
+        vi = min(max(u('<i', b, 20)[0], 0), 63); p = 28 + vi * 100
+        wx, wy, wz = u('<3f', b, p + 68); ld, = u('<f', b, p + 80); tl, = u('<f', b, 6704)
+        best, last, cur = u('<3f', b, 6716); flags, oil, _, water = u('<I3f', b, 6816)
+        fl, cap, spd, rpm, mx, brk, thr, clu, st = u('<9f', b, 6840); gear, = u('<i', b, 6876)
+        la = u('<3f', b, 6956); tmp = u('<4f', b, 7072); wear = u('<4f', b, 7136); bt = u('<4f', b, 7184)
+        tread, layer = u('<4f', b, 7200), u('<4f', b, 7216); air, trk = u('<2f', b, 7292)
+        sus, ap = u('<4f', b, 7340), u('<4f', b, 7372)
+        return seq, dict(x=wx, y=wy, z=wz, frac=ld / tl if tl > 0 else None, best=best if best > 0 else None,
+                         last=last if last > 0 else None, cur=cur if cur >= 0 else None, oil=oil, water=water,
+                         fuel=fl * cap, fuel_cap=cap or None, speed=spd * 3.6, rpm=rpm, max_rpm=mx or None, brake=brk,
+                         throttle=thr, clutch=clu, steer=st, gear=gear, abs=bool(b[6888]) or bool(flags & 16),
+                         pit=bool(flags & 8), gx=la[0] / 9.81, gy=la[2] / 9.81, air_t=air, track_t=trk,
+                         tire_t=[[layer[i] - 273.15, tmp[i], tread[i] - 273.15] for i in range(4)],
+                         wear=[100 * (1 - w) for w in wear], brake_t=list(bt), susp=[clamp(x / .12) for x in sus],
+                         psi=[x * .145038 if x > 60 else x for x in ap])
 
-  function toGPX() {
-    const seg = pts.map(p => `      <trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"><ele>${p.alt.toFixed(1)}</ele><time>${p.iso}</time>` +
-      `<extensions><speed>${(p.kmh / 3.6).toFixed(3)}</speed><gx>${p.gx.toFixed(3)}</gx><gy>${p.gy.toFixed(3)}</gy></extensions></trkpt>`).join('\n');
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Germanese Apex Mobile Logger" xmlns="http://www.topografix.com/GPX/1/1">\n` +
-      `  <trk><name>Germanese Apex drive ${stamp()}</name><trkseg>\n${seg}\n  </trkseg></trk>\n</gpx>\n`;
-  }
+# ------------------------------------------------------------------ simulated hotlap demo
+class Demo:
+    GS = (24, 33, 42, 51, 60, 69, 78, 89)                     # m/s at 12 500 rpm per gear
+    def __init__(s):
+        N = 900; s.P = []
+        for i in range(N):
+            t = 2 * math.pi * i / N; r = 1 + .28 * math.sin(3 * t) + .1 * math.cos(5 * t + 1)
+            s.P.append((math.cos(t) * r * 650, math.sin(t) * r * 420))
+        P = s.P; s.ds = [max(.1, math.dist(P[i], P[(i + 1) % N])) for i in range(N)]
+        s.cs = [0.0]
+        for x in s.ds: s.cs.append(s.cs[-1] + x)
+        s.L = s.cs[-1]
+        h = [math.atan2(P[(i + 1) % N][1] - P[i][1], P[(i + 1) % N][0] - P[i][0]) for i in range(N)]
+        k = [((h[(i + 1) % N] - h[i] + math.pi) % (2 * math.pi) - math.pi) / s.ds[i] for i in range(N)]
+        s.k = [sum(k[(i + j) % N] for j in range(-6, 7)) / 13 for i in range(N)]
+        v = [min(88, math.sqrt(26 / max(abs(x), 1e-6))) for x in s.k]
+        for _ in range(3):
+            for i in range(N - 1, -1, -1): v[i] = min(v[i], math.sqrt(v[(i + 1) % N] ** 2 + 64 * s.ds[i]))
+            for i in range(N):
+                j = (i + 1) % N; v[j] = min(v[j], math.sqrt(v[i] ** 2 + 2 * (12 - .1 * v[i]) * s.ds[i]))
+        s.v, s.tref = v, [0.0]
+        for i in range(N): s.tref.append(s.tref[-1] + s.ds[i] / v[i])
+        s.ideal = s.tref[-1]
+        s.Y = [14 * math.sin(4 * math.pi * i / N + .7) + 6 * math.cos(10 * math.pi * i / N) for i in range(N)]
+        dec = [(v[i] ** 2 - v[(i + 1) % N] ** 2) / (2 * s.ds[i]) for i in range(N)]
+        s.M = [(P[i][0], P[i][1], s.Y[i], v[i] * 3.6, clamp(dec[i] / 30 + .1) if dec[i] > 1.5 else 0.0) for i in range(N)]
+        s.mk = {q: P[bisect.bisect_left(s.cs, s.L * q / 3) % N] for q in range(3)}
+        s.d = s.t = 0.0; s.lap = 0; s.spd = v[0]; s.g = 3; s.clu = 0.0; s.last = s.best = s.ideal + .412
+        s.tt = [[80.0] * 3 for _ in range(4)]; s.bt = [250.0] * 4; s.wear = [100.0] * 4
+        s.fuel, s.ers, s.oil, s.wat = 64.0, 75.0, 100.0, 88.0
+        # AI traffic: [total distance, pace factor, lane offset m]
+        s.ai = [[(k - 9.5) * 38.0, .975 + .055 * ((k * 7) % 19) / 18, 3.6 if k % 2 else -3.6] for k in range(19)]
+    def step(s, dt):
+        dt = min(dt, .05); N, P = len(s.P), s.P
+        i = min(bisect.bisect_right(s.cs, s.d) - 1, N - 1); f = (s.d - s.cs[i]) / s.ds[i]; j = (i + 1) % N
+        vt = (s.v[i] + (s.v[j] - s.v[i]) * f) * (.997 + .009 * math.sin(s.d / 310 + s.lap * 2.3))
+        a = clamp((vt - s.spd) / max(dt, 1e-3), -33, 12)
+        s.spd = max(8, s.spd + a * dt); s.d += s.spd * dt; s.t += dt
+        if s.d >= s.L:
+            s.d -= s.L; s.last = s.t; s.best = min(s.best, s.t); s.t = 0.0; s.lap += 1
+            if s.fuel < 8: s.fuel, s.wear = 64.0, [100.0] * 4
+        k = s.k[i]; lat = s.spd ** 2 * k / 9.81; lon = a / 9.81
+        thr = 0.0 if a < -1.5 else 1.0 if (a > 1 or s.spd > 86) else clamp(.35 + a / 3)
+        brk = clamp(-a / 30 + .1) if a < -1.5 else 0.0
+        if 12500 * s.spd / s.GS[s.g - 1] > 12150 and s.g < 8: s.g += 1; s.clu = 1.0
+        elif s.g > 1 and 12500 * s.spd / s.GS[s.g - 2] < 11000: s.g -= 1; s.clu = 1.0
+        s.clu = max(0.0, s.clu - dt * 7); rpm = max(4200, 12500 * s.spd / s.GS[s.g - 1])
+        for w in range(4):
+            front, side = w < 2, (lat if w % 2 == 0 else -lat)
+            tgt = 76 + 9 * abs(lat) + 7 * side + (22 * brk if front else 16 * thr * min(1, abs(lat) + .3))
+            for m, off in enumerate((6, 2, -3)): s.tt[w][m] += (tgt + off - s.tt[w][m]) * dt * .4
+            s.bt[w] += (160 + 850 * brk * (1 if front else .72) - s.bt[w]) * dt * (1.8 if brk > .1 else .3)
+            s.wear[w] = max(0.0, s.wear[w] - dt * .0025 * (1 + abs(lat)))
+        susp = [clamp(.5 + lon * (-.09 if w < 2 else .09) + lat * (.06 if w % 2 == 0 else -.06)
+                      + .025 * math.sin(s.t * 21 + w * 1.7)) for w in range(4)]
+        s.fuel -= 2.7 * s.spd * dt / s.L; s.ers = clamp(s.ers + (brk * 9 - (5 if thr > .95 else 0)) * dt, 0, 100)
+        s.oil += (98 + 12 * thr - s.oil) * dt * .05; s.wat += (86 + 7 * thr - s.wat) * dt * .05
+        me, opps, cars = s.lap * s.L + s.d, [], [(s.lap * s.L + s.d, 'YOU', True)]
+        for q, c in enumerate(s.ai):
+            dl = c[0] % s.L; ia = min(bisect.bisect_right(s.cs, dl) - 1, N - 1); fa = (dl - s.cs[ia]) / s.ds[ia]; ja = (ia + 1) % N
+            c[0] += (s.v[ia] + (s.v[ja] - s.v[ia]) * fa) * c[1] * dt
+            tx, tz = P[ja][0] - P[ia][0], P[ja][1] - P[ia][1]; nn = math.hypot(tx, tz) or 1
+            ln = c[2] + .8 * math.sin(c[0] / 90 + q)
+            opps.append((q, P[ia][0] + tx * fa - tz / nn * ln, P[ia][1] + tz * fa + tx / nn * ln))
+            cars.append((c[0], AI_NAMES[q], False))
+        cars.sort(reverse=True); vv = max(s.spd, 15)
+        stand = [(p + 1, nm, (td - me) / vv, y) for p, (td, nm, y) in enumerate(cars)]
+        fr = s.d / s.L; blue = any(-60 < c[0] - me < -8 and c[1] > 1.008 for c in s.ai)
+        flag = ('YELLOW' if s.lap % 3 == 1 and .55 < fr < .62 else 'BLACK' if s.lap % 4 == 2 and .25 < fr < .29
+                else 'CHECKERED' if s.lap % 5 == 4 and fr > .95 else 'BLUE' if blue else 'GREEN')
+        tr = s.tref[i] + (s.tref[i + 1] - s.tref[i]) * f
+        return dict(rpm=rpm, max_rpm=12500.0, speed=s.spd * 3.6, gear=s.g, throttle=thr, brake=brk, clutch=s.clu,
+                    steer=clamp(k * 30, -1, 1), gx=lat, gy=lon, pit=False,
+                    abs=brk > .75 and s.spd > 30 and int(s.t * 14) % 2 == 0,
+                    tc=thr > .6 and s.g <= 3 and abs(lat) > 1.0, drs=abs(k) < .0012 and s.spd > 62 and thr > .95,
+                    tire_t=[r[:] for r in s.tt], psi=[21.2 + (sum(r) / 3 - 80) * .05 for r in s.tt], wear=s.wear[:],
+                    brake_t=s.bt[:], susp=susp, ride=[52 - 26 * x for x in susp], cur=s.t, last=s.last, best=s.best,
+                    delta=s.t - tr * s.best / s.ideal, frac=s.d / s.L, sector=min(2, int(3 * s.d / s.L)),
+                    flag=flag, opps=opps, stand=stand, pos=next(p for p, _, _, y in stand if y), lapn=s.lap + 1,
+                    fuel=s.fuel, fuel_cap=100.0, fpl=2.7, oil=s.oil, water=s.wat, ers=s.ers, track_t=34.5, air_t=23.8,
+                    x=P[i][0] + (P[j][0] - P[i][0]) * f, z=P[i][1] + (P[j][1] - P[i][1]) * f, y=s.Y[i] + (s.Y[j] - s.Y[i]) * f, map=s.M, markers=s.mk)
 
-  $('rec').onclick = () => rec ? stop() : start();
-  $('csv').onclick = () => save(`germanese_road_${stamp()}.csv`, toCSV(), 'text/csv');
-  $('gpx').onclick = () => save(`germanese_road_${stamp()}.gpx`, toGPX(), 'application/gpx+xml');
-  $('clr').onclick = () => { if (confirm('Delete the recording stored on this phone?')) { pts = []; dist = 0; vmax = 0; localStorage.removeItem(KEY); render(null); status('Cleared.'); } };
-  document.addEventListener('visibilitychange', async () => {
-    if (rec && document.visibilityState === 'visible' && 'wakeLock' in navigator) { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
-    if (rec && document.visibilityState === 'hidden') persist();
-  });
-  if (pts.length) status(pts.length + ' samples from a previous recording are stored — export, clear, or START to append.');
-  render(null);
-})();
-</script>
-</body>
-</html>
+# ------------------------------------------------------------------ REAL ROAD // GPS (iPhone UDP receiver + CSV/GPX replay)
+def norm(k): return re.sub(r'[^a-z0-9]', '', str(k).lower())
+def fv(v):
+    try: v = float(v); return v if math.isfinite(v) else None
+    except (TypeError, ValueError): return None
+K_LAT = ('lat', 'latitude', 'locationlatitude', 'locationlatitudewgs84')
+K_LON = ('lon', 'lng', 'longitude', 'locationlongitude', 'locationlongitudewgs84')
+K_ALT = ('altm', 'alt', 'altitude', 'ele', 'elevation', 'locationaltitude', 'locationaltitudem')
+K_SPD = (('speedkmh', 1.0), ('kmh', 1.0), ('speedmph', 1.609344), ('speed', 3.6), ('speedms', 3.6),
+         ('locationspeed', 3.6), ('locationspeedms', 3.6))                           # (column, factor -> km/h)
+K_T = ('ts', 't', 'time', 'timestamp', 'times', 'seconds', 'secondselapsed', 'loggingtime', 'loggingtimetxt')
+LAP_COLS = ('dist_m', 't_s', 'speed_kmh', 'rpm', 'gear', 'throttle', 'brake', 'clutch', 'steer', 'g_lat', 'g_lon',
+            'x', 'y', 'z', 'source', 'lap_time_s')
+
+def iso_t(v):
+    m = re.search(r'(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d(?:\.\d+)?)', v or '')
+    if not m: return None
+    Y, M, D, h, mi = map(int, m.groups()[:5]); sec = float(m.group(6))
+    return time.mktime((Y, M, D, h, mi, int(sec), 0, 0, 0)) + sec % 1
+
+class Geo:
+    """WGS84 lat/lon/alt -> local metres around the first fix (X east, Z north, Y up)."""
+    def __init__(s): s.o = None
+    def xyz(s, lat, lon, alt):
+        if s.o is None: s.o = (lat, lon, alt, math.cos(math.radians(lat)))
+        la, lo, al, c = s.o; k = 6371008.8 * math.pi / 180
+        return (lon - lo) * k * c, (lat - la) * k, alt - al
+
+class Phone:
+    """UDP 5555 packets: JSON object (SensorLog keys or lat/lon/alt_m/speed_kmh/gx/gy) or CSV lines (header optional)."""
+    DEF = ('lat', 'lon', 'altm', 'speedkmh', 'gx', 'gy')
+    def __init__(s): s.geo, s.hdr, s.prev, s.g, s.t0 = Geo(), None, None, [0.0, 0.0], None
+    def parse(s, d):
+        txt = d.decode('utf-8', 'ignore').strip()
+        if not txt: return None
+        if txt[0] in '{[':
+            j = json.loads(txt); j = j[-1] if isinstance(j, list) and j else j
+            if not isinstance(j, dict): return None
+            return s.feed({norm(k): v for k, v in j.items()})
+        m = None
+        for line in txt.splitlines():
+            cells = [c.strip() for c in re.split(r'[,;\t]', line)]
+            if not any(cells): continue
+            if sum(fv(c) is None for c in cells) > len(cells) // 2: s.hdr = [norm(c) for c in cells]
+            else: m = dict(zip(s.hdr or s.DEF, cells))
+        return {} if m is None else s.feed(m)
+    def feed(s, m):
+        get = lambda ks: next((fv(m[k]) for k in ks if fv(m.get(k)) is not None), None)
+        lat, lon = get(K_LAT), get(K_LON)
+        if lat is None or lon is None or (not lat and not lon): return None
+        alt = get(K_ALT) or 0.0
+        sp = next((fv(m[k]) * f for k, f in K_SPD if fv(m.get(k)) is not None), None)
+        gx, gy = get(('gx', 'glat')), get(('gy', 'glon'))
+        now = time.perf_counter(); x, z, y = s.geo.xyz(lat, lon, alt)
+        if s.t0 is None: s.t0 = now
+        p = s.prev if s.prev and now - s.prev[0] < 5 else None
+        mv, dt = (math.hypot(x - p[1], z - p[2]), max(now - p[0], .05)) if p else (0.0, 1.0)
+        moved = p is None or mv > .5 or dt > 2                 # GPS fixes arrive ~1 Hz; sensor packets faster
+        if sp is None or sp < 0: sp = mv / dt * 3.6 if p and moved else p[3] if p else 0.0
+        hdg = p[4] if p else None
+        if p and moved:
+            if mv > 1: hdg = math.atan2(z - p[2], x - p[1])
+            dgx = (sp / 3.6 * ((hdg - p[4] + math.pi) % (2 * math.pi) - math.pi) / dt / 9.81
+                   if hdg is not None and p[4] is not None else 0.0)
+            dgy = (sp - p[3]) / 3.6 / dt / 9.81
+            s.g = [s.g[0] * .5 + clamp(dgx, -3, 3) * .5, s.g[1] * .5 + clamp(dgy, -3, 3) * .5]
+        if moved: s.prev = (now, x, z, sp, hdg)
+        gx, gy = s.g[0] if gx is None else gx, s.g[1] if gy is None else gy
+        return dict(x=x, y=y, z=z, alt=alt, speed=sp, gx=gx, gy=gy, throttle=clamp(gy / .3),
+                    brake=clamp(-gy / .6) if gy < -.08 else 0.0, cur=now - s.t0, rpm=0.0, gear=0)
+PHONE = Phone()
+
+def read_road(path):
+    """Load a .GPX or .CSV drive -> [t, x, z, y, kmh, g_lat, g_lon, alt] samples (missing speed / G derived from GPS)."""
+    raw, local = [], False
+    if path.lower().endswith('.gpx'):
+        for el in ET.parse(path).getroot().iter():
+            if el.tag.split('}')[-1] not in ('trkpt', 'rtept'): continue
+            m = {norm(c.tag.split('}')[-1]): (c.text or '').strip() for c in el.iter()}
+            sp = fv(m.get('speed'))
+            raw.append([iso_t(m.get('time')), fv(el.get('lat')), fv(el.get('lon')), fv(m.get('ele')) or 0.0,
+                        None if sp is None or sp < 0 else sp * 3.6, fv(m.get('gx')), fv(m.get('gy'))])
+    else:
+        with open(path, newline='', encoding='utf-8-sig') as f: rows = list(csv.DictReader(f))
+        if not rows: raise ValueError('empty file')
+        keys = {norm(k): k for k in rows[0] if k}
+        pick = lambda ks: next((keys[k] for k in ks if k in keys), None)
+        klat, klon, kalt, kt = pick(K_LAT), pick(K_LON), pick(K_ALT), pick(K_T)
+        ksp, kf = next(((keys[k], f) for k, f in K_SPD if k in keys), (None, 1.0))
+        kgx, kgy = pick(('gx', 'glat')), pick(('gy', 'glon'))
+        if not (klat and klon):                                   # Germanese lap CSVs: local x / z / y metres
+            klat, klon, kalt, local = pick(('x',)), pick(('z',)), pick(('y',)), True
+            if not (klat and klon): raise ValueError('no lat/lon (or x/z) columns')
+        for r in rows:
+            tv = r.get(kt) if kt else None; t = fv(tv)
+            sp = fv(r.get(ksp)) if ksp else None
+            raw.append([iso_t(tv) if t is None and isinstance(tv, str) else t, fv(r.get(klat)), fv(r.get(klon)),
+                        (fv(r.get(kalt)) or 0.0) if kalt else 0.0, None if sp is None or sp < 0 else sp * kf,
+                        fv(r.get(kgx)) if kgx else None, fv(r.get(kgy)) if kgy else None])
+    raw = [p for p in raw if p[1] is not None and p[2] is not None and (local or p[1] or p[2])]
+    if len(raw) < 2: raise ValueError('need at least 2 track points')
+    geo, S, t0, pt = Geo(), [], None, None
+    for i, (t, a, b, alt, kmh, gx, gy) in enumerate(raw):
+        t = float(i) if t is None else t
+        if t0 is None: t0 = t
+        t -= t0
+        if pt is not None and t <= pt: t = pt + .05
+        pt = t; x, z, y = (a, b, alt) if local else geo.xyz(a, b, alt)
+        S.append([t, x, z, y, kmh, gx, gy, alt])
+    n = len(S)
+    nb = lambda i: (S[max(0, i - 1)], S[min(n - 1, i + 1)])
+    for i, p in enumerate(S):
+        if p[4] is None:
+            a, b = nb(i); p[4] = math.hypot(b[1] - a[1], b[2] - a[2]) / max(b[0] - a[0], 1e-3) * 3.6
+    for i, p in enumerate(S):
+        a, b = nb(i); dt = max(b[0] - a[0], 1e-3)
+        if p[6] is None: p[6] = clamp((b[4] - a[4]) / 3.6 / dt / 9.81, -2.5, 2.5)
+        if p[5] is None:
+            p[5] = 0.0
+            if 0 < i < n - 1 and p[4] > 7 and math.dist(a[1:3], p[1:3]) > 1 and math.dist(p[1:3], b[1:3]) > 1:
+                dh = (math.atan2(b[2] - p[2], b[1] - p[1]) - math.atan2(p[2] - a[2], p[1] - a[1]) + math.pi) % (2 * math.pi) - math.pi
+                p[5] = clamp(p[4] / 3.6 * dh / (dt / 2) / 9.81, -2.5, 2.5)
+    return S
+
+class Replay:
+    MULT = (1, 2, 4, 8, 16)
+    def __init__(s, S, name):
+        s.S, s.name, s.t, s.mult = S, name, 0.0, 1
+        s.ts, s.end = [p[0] for p in S], S[-1][0]
+        s.M = [(p[1], p[2], p[3], p[4], clamp((-p[6] - .1) * 2) if p[6] < -.15 else 0.0) for p in S]
+    def cycle(s): s.mult = s.MULT[(s.MULT.index(s.mult) + 1) % len(s.MULT)]
+    def step(s, dt):
+        s.t += min(dt, .1) * s.mult
+        if s.t > s.end: s.t = 0.0
+        i = max(0, min(bisect.bisect_right(s.ts, s.t) - 1, len(s.S) - 2)); a, b = s.S[i], s.S[i + 1]
+        f = clamp((s.t - a[0]) / ((b[0] - a[0]) or 1)); L = [a[k] + (b[k] - a[k]) * f for k in range(8)]
+        return dict(x=L[1], z=L[2], y=L[3], speed=L[4], gx=L[5], gy=L[6], alt=L[7], throttle=clamp(L[6] / .3),
+                    brake=clamp(-L[6] / .6) if L[6] < -.08 else 0.0, cur=s.t, frac=s.t / (s.end or 1), map=s.M,
+                    rpm=0.0, gear=0)
+
+# ------------------------------------------------------------------ auto-detect engine
+SOURCES = ['AUTO', 'DEMO', 'F1 UDP', 'FORZA', 'OUTGAUGE', 'AC / ACC', 'iRACING', 'rF2 / LMU', 'PCARS2 / AMS2', 'IPHONE GPS']
+PORTS = {20777: ('F1 UDP', parse_f1), 5300: ('FORZA', parse_forza), 4444: ('OUTGAUGE', parse_og), 4123: ('OUTGAUGE', parse_og),
+         5555: ('IPHONE GPS', PHONE.parse)}
+ROAD = ('IPHONE GPS', 'ROAD REPLAY')
+
+class Engine(threading.Thread):
+    def __init__(s, T):
+        super().__init__(daemon=True)
+        s.T, s.mode, s.active, s.seen, s.socks = T, 'AUTO', 'DEMO', {}, {}
+        for port, spec in PORTS.items():
+            try:
+                k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.bind(('0.0.0.0', port)); k.setblocking(False)
+                s.socks[k] = spec
+            except OSError: pass
+        s.readers = [ACReader(), IRReader(), RF2Reader(), PC2Reader()] if K32 else []
+        s.demo, s.pcur, s.psec, s.lt = Demo(), None, 0, time.perf_counter()
+        s.replay, s.hp, s.odist, s.ocl, s.lapno = None, None, {}, {}, 1
+    def set_mode(s, m): s.mode = m
+    def load_road(s, path):
+        s.replay = Replay(read_road(path), os.path.basename(path)); s.mode = 'ROAD REPLAY'
+    def live(s):
+        now = time.perf_counter(); return {k for k, t in list(s.seen.items()) if now - t < 2}
+    def run(s):
+        last = shm_t = 0.0
+        while True:
+            pend = {}
+            if s.socks: rl = select.select(list(s.socks), [], [], .004)[0]
+            else: time.sleep(.004); rl = []
+            now = time.perf_counter()
+            for k in rl:
+                src, fn = s.socks[k]
+                for _ in range(64):
+                    try: d = k.recv(4096)
+                    except OSError: break
+                    try: r = fn(d)
+                    except Exception: r = None
+                    if r is not None: s.seen[src] = now; pend.setdefault(src, {}).update(r)
+            if now - shm_t > 1 / 60:
+                shm_t = now
+                for rd in s.readers:
+                    r = rd.poll(now)
+                    if r is not None: s.seen[rd.label] = now; pend[rd.label] = r
+            live = s.live()
+            if s.mode == 'AUTO':
+                if s.active not in live: s.active = max(live, key=s.seen.get) if live else 'DEMO'
+            else: s.active = s.mode
+            if s.active == 'DEMO': pend['DEMO'] = s.demo.step(now - last if last else .004)
+            elif s.active == 'ROAD REPLAY' and s.replay: pend['ROAD REPLAY'] = s.replay.step(now - last if last else .004)
+            last = now
+            try: s.apply(s.active, pend.get(s.active), now)
+            except Exception: traceback.print_exc()
+
+    def apply(s, src, r, now):
+        T = s.T
+        if src != T.source: T.reset(src); s.pcur, s.psec, s.hp, s.odist, s.ocl = None, 0, None, {}, {}
+        if not r: return
+        dt = min(.2, now - s.lt); s.lt = now
+        for k, v in r.items():
+            if v is not None: setattr(T, k, v); T.prov.add(k)
+        if r.get('stand_m'):                                       # metres -> seconds at current pace
+            vv = max(T.speed / 3.6, 20); T.stand = [(p, n, g / vv, y) for p, n, g, y in r['stand_m']]
+        if 'max_rpm' not in T.prov: T.max_rpm = max(T.max_rpm, T.rpm * 1.02)
+        cur = T.cur
+        if cur is not None and s.pcur is not None and cur < s.pcur - 1: s.lap_done(s.pcur)
+        if cur is not None: s.pcur = cur
+        T.dist += T.speed / 3.6 * dt
+        if 'frac' not in T.prov and T.ref: T.frac = min(.999, T.dist / max(1, T.ref[-1][0]))
+        if 'sector' not in T.prov and T.frac is not None: T.sector = min(2, int(T.frac * 3))
+        if cur is not None:
+            if T.sector != s.psec:
+                if T.sector == s.psec + 1: T.splits[s.psec] = cur - T.sec_t0; T.sec_t0 = cur
+                if T.map is None and T.mapping and T.x is not None: T.markers[T.sector] = (T.x, T.z)
+                s.psec = T.sector
+            if not T.trace or T.dist - T.trace[-1][0] > 4: T.trace.append((T.dist, cur))
+            if 'delta' not in T.prov and T.ref: T.delta = cur - interp(T.ref, T.ref_d, T.dist)
+        if T.x is not None and T.map is None:
+            if not T.path or (T.x - T.path[-1][0]) ** 2 + (T.z - T.path[-1][1]) ** 2 > 16:
+                T.path.append((T.x, T.z, T.y if T.y is not None else 0.0, T.speed, T.brake))
+            if len(T.path) > 8000: del T.path[:4000]
+        if T.fuel0 is None and T.fuel is not None: T.fuel0 = T.fuel
+        if T.x is not None:                                        # heading from motion (for the spotter frame)
+            if s.hp is None: s.hp = (T.x, T.z)
+            elif (T.x - s.hp[0]) ** 2 + (T.z - s.hp[1]) ** 2 > 1:
+                T.hdg = math.atan2(T.z - s.hp[1], T.x - s.hp[0]); s.hp = (T.x, T.z)
+        s.spotter(T, dt)
+        if cur is not None and (not T.rows or T.dist - T.rows[-1][0] > 2):
+            T.rows.append((T.dist, cur, T.speed, T.rpm, T.gear, T.throttle, T.brake, T.clutch, T.steer, T.gx, T.gy, T.x, T.y, T.z))
+            if len(T.rows) > 20000: del T.rows[:10000]
+
+    def spotter(s, T, dt):
+        """Opponent world coords -> (bearing°, distance, state) in the car frame. state 0 approach / 1 closing fast / 2 alongside."""
+        rad, nd, nc = [], {}, {}
+        if T.opps and T.x is not None and T.hdg is not None:
+            ch, sh = math.cos(T.hdg), math.sin(T.hdg)
+            for oid, ox, oz in T.opps:
+                dx, dz = ox - T.x, oz - T.z; d = math.hypot(dx, dz)
+                if d > 40: continue
+                fw, rt = dx * ch + dz * sh, dx * sh - dz * ch
+                raw = (s.odist[oid] - d) / dt if oid in s.odist and dt > 0 else 0.0
+                cl = s.ocl.get(oid, 0.0) * .9 + raw * .1; nd[oid], nc[oid] = d, cl
+                rad.append((math.degrees(math.atan2(fw, rt)), d, 2 if abs(fw) < 5.5 and abs(rt) < 6.5 else 1 if cl > 4 else 0))
+        s.odist, s.ocl, T.radar = nd, nc, rad
+        L = any(st == 2 and abs(a) > 90 for a, _, st in rad); R = any(st == 2 and abs(a) <= 90 for a, _, st in rad)
+        if T.spot: L, R = L or T.spot[0], R or T.spot[1]
+        T.side = (L, R)
+
+    def save_lap(s, rows, lt):
+        try:
+            os.makedirs(LOGDIR, exist_ok=True)
+            while os.path.exists(os.path.join(LOGDIR, 'lap_%04d.csv' % s.lapno)): s.lapno += 1
+            with open(os.path.join(LOGDIR, 'lap_%04d.csv' % s.lapno), 'w', newline='', encoding='utf-8') as f:
+                w = csv.writer(f); w.writerow(LAP_COLS)
+                for q in rows:
+                    w.writerow(['' if v is None else round(v, 4) if isinstance(v, float) else v for v in q] + [s.T.source, round(lt, 3)])
+            s.lapno += 1
+        except OSError: traceback.print_exc()
+
+    def lap_done(s, prev):
+        T = s.T
+        lt = T.last if 'last' in T.prov and T.last else prev
+        if 'last' not in T.prov: T.last = lt
+        full = T.nlap > 0
+        if full and 'best' not in T.prov and lt > 5 and (not T.best or lt < T.best): T.best = lt
+        sp = T.splits
+        if sp[0] and sp[1] and sp[2] is None: sp[2] = lt - sp[0] - sp[1]
+        T.best_splits = [min(a, b) if a and b else (a or b) for a, b in zip(sp, T.best_splits)]
+        T.last_splits, T.splits = sp, [None] * 3
+        if full and len(T.trace) > 20 and (T.ref is None or lt <= (T.best or lt) + 1e-3):
+            T.ref = T.trace; T.ref_d = [p[0] for p in T.trace]
+        if full and len(T.rows) > 20 and T.source not in ROAD:
+            if T.source != 'DEMO': s.save_lap(T.rows, lt)               # real sim laps only -> Logs/lap_XXXX.csv
+            if T.ghost is None or lt <= (T.best or lt) + 1e-3:
+                T.ghost = ([q[0] for q in T.rows], [q[5] for q in T.rows], [q[6] for q in T.rows])
+        if T.fuel is not None:
+            if full and T.fuel0 is not None and T.fuel0 > T.fuel: T.fpl = T.fuel0 - T.fuel
+            T.fuel0 = T.fuel
+        if T.map is None and T.x is not None:
+            if T.mapping and len(T.path) > 30: T.map = T.path[:]
+            else: T.path, T.markers, T.mapping = [(T.x, T.z, T.y or 0.0, T.speed, T.brake)],{0: (T.x, T.z)}, True
+        T.trace, T.dist, T.sec_t0, s.psec, T.rows = [], 0.0, 0.0, 0, []
+        T.nlap += 1
+
+# ------------------------------------------------------------------ windows helpers
+def dark_title(win):
+    try:
+        win.update_idletasks(); hwnd = ctypes.windll.user32.GetParent(win.winfo_id()); v = ctypes.c_int(1)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(v), 4)
+    except Exception: pass
+
+def monitors():
+    out = []
+    try:
+        CB = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+        def f(h, dc, r, lp):
+            out.append((r.contents.left, r.contents.top, r.contents.right, r.contents.bottom)); return 1
+        ctypes.windll.user32.EnumDisplayMonitors(None, None, CB(f), 0)
+    except Exception: pass
+    return sorted(out, key=lambda m: (m[:2] != (0, 0), m[0])) or [(0, 0, 1920, 1080)]
+
+# ------------------------------------------------------------------ HUD drawing base
+class Hud:
+    W = H = 0; TITLE = ''
+    def __init__(s, win, app):
+        s.win, s.app, s.visible, s.hits = win, app, True, []
+        win.title(s.TITLE); win.configure(bg=BG); win.geometry('%dx%d' % (s.W, s.H)); win.minsize(s.W // 3, s.H // 3)
+        s.c = tk.Canvas(win, bg=BG, highlightthickness=0); s.c.pack(fill='both', expand=True)
+        s.c.bind('<Button-1>', s.click)
+        win.bind('<F11>', lambda e: win.attributes('-fullscreen', not win.attributes('-fullscreen')))
+        dark_title(win)
+    def click(s, e):
+        for x1, y1, x2, y2, cb in s.hits:
+            if x1 <= e.x <= x2 and y1 <= e.y <= y2: cb(); return
+    def P(s, *v): return [x * s.s + (s.ox if i % 2 == 0 else s.oy) for i, x in enumerate(v)]
+    def F(s, size, bold=True): return (FONT, -max(6, int(size * s.s)), 'bold' if bold else 'normal')
+    def begin(s, title, T):
+        c = s.c; c.delete('all'); w, h = max(c.winfo_width(), 50), max(c.winfo_height(), 50)
+        if c.cget('bg') != BG: c.configure(bg=BG); s.win.configure(bg=BG)
+        s.s = min(w / s.W, h / s.H); s.ox, s.oy, s.hits = (w - s.W * s.s) / 2, (h - s.H * s.s) / 2, []
+        g = 40 * s.s
+        for i in range(int(w / g) + 1): c.create_line(i * g, 0, i * g, h, fill=GRID)
+        for i in range(int(h / g) + 1): c.create_line(0, i * g, w, i * g, fill=GRID)
+        # --- brand header + tactical badge
+        s.tx(24, 24, BRAND, 15, CY, 'w')
+        s.panel(292, 13, 132, 22, None, RD, 5, mix(BG, RD, .22)); s.tx(358, 24, BADGE, 9, WH)
+        s.ln(20, 40, s.W - 20, 40, c=CYD)
+        # --- global toolbar chips
+        A = s.app
+        chips = (('THEME ▸ ' + A.theme, A.cycle_theme, 150, True, WH),
+                 (UNITS['speed'], lambda: A.flip_unit('speed'), 58, False, GD),
+                 (UNITS['temp'], lambda: A.flip_unit('temp'), 44, False, GD),
+                 (UNITS['press'], lambda: A.flip_unit('press'), 50, False, GD),
+                 ('♪ ' + A.V.mode, A.cycle_audio, 76, A.V.mode != 'MUTE', WH if A.V.mode != 'MUTE' else MU),
+                 ('RESET LAYOUT', A.reset_layout, 108, False, RD))
+        x = s.W - 20 - sum(ch[2] for ch in chips) - 4 * (len(chips) - 1)
+        for lab, cb, cw, on, tc in chips: s.btn(x, 11, cw, 24, lab, cb, on, CY, tc); x += cw + 4
+        # --- footer
+        s.tx(24, s.H - 7, '◆ ' + title, 8, MU, 'w')
+        s.tx(s.W - 24, s.H - 7, time.strftime('%H:%M:%S') + '  //  SRC ' + T.source, 8, MU, 'e')
+    def ln(s, *xy, c=None, w=1, **k): s.c.create_line(*s.P(*xy), fill=c or CY, width=max(1, w * s.s), **k)
+    def glow(s, *xy, c=None, w=1.5):
+        c = c or CY; s.ln(*xy, c=mix(BG, c, .25), w=w * 3.5, joinstyle='round'); s.ln(*xy, c=c, w=w, joinstyle='round')
+    def tx(s, x, y, t, size=12, c=None, a='center', bold=True):
+        s.c.create_text(*s.P(x, y), text=t, fill=c or TX, font=s.F(size, bold), anchor=a)
+    def rc(s, x1, y1, x2, y2, fill='', ol='', w=1): s.c.create_rectangle(*s.P(x1, y1, x2, y2), fill=fill, outline=ol, width=w)
+    def ov(s, cx, cy, r, fill='', ol='', w=1):
+        s.c.create_oval(*s.P(cx - r, cy - r, cx + r, cy + r), fill=fill, outline=ol, width=max(1, w * s.s))
+    def ar(s, cx, cy, r, st, ex, c=None, w=2):
+        if abs(ex) >= .3:
+            s.c.create_arc(*s.P(cx - r, cy - r, cx + r, cy + r), start=st, extent=ex, style='arc', outline=c or CY, width=max(1, w * s.s))
+    def poly(s, pts, fill='', ol=''): s.c.create_polygon(*s.P(*pts), fill=fill, outline=ol)
+    def panel(s, x, y, w, h, title=None, c=None, k=12, fill=None):
+        c, fill = c or CYD, PANEL if fill is None else fill
+        s.poly([x + k, y, x + w, y, x + w, y + h - k, x + w - k, y + h, x, y + h, x, y + k], fill, c)
+        L = min(14, w / 4, h / 4)
+        s.ln(x + w - L, y, x + w, y, x + w, y + L, c=CY); s.ln(x, y + h - L, x, y + h, x + L, y + h, c=CY)
+        if title: s.rc(x + k, y + 7, x + k + 3, y + 19, fill=GD); s.tx(x + k + 9, y + 13, title, 10, GD, 'w')
+    def btn(s, x, y, w, h, label, cb, on=False, c=None, tc=None):
+        c = c or CY; s.panel(x, y, w, h, None, c if on else CYD, 7, mix(PANEL, c, .28) if on else PANEL)
+        s.tx(x + w / 2, y + h / 2, label, 10, tc or (WH if on else TX)); s.hits.append((*s.P(x, y, x + w, y + h), cb))
+    def bar(s, x, y, w, h, f, c, vertical=False):
+        s.rc(x, y, x + w, y + h, fill=CYG, ol=CYD); f = clamp(f)
+        if vertical: s.rc(x, y + h * (1 - f), x + w, y + h, fill=c)
+        else: s.rc(x, y, x + w * f, y + h, fill=c)
+
+# ------------------------------------------------------------------ Window 1: driver arc cluster
+class MainWin(Hud):
+    W, H, TITLE = 1280, 800, BRAND
+    def __init__(s, win, app):
+        super().__init__(win, app); s.phase = 0.0; s.pflag, s.ft = None, 0.0
+        s.tr = collections.deque(maxlen=300); s.gt = collections.deque(maxlen=24)
+
+    def banner(s, T, now):
+        """Full-width tactical flag banner; stays up while a non-green flag is active, green shows for 5 s."""
+        f = T.flag
+        if f != s.pflag: s.pflag, s.ft = f, now
+        if not f or (f == 'GREEN' and now - s.ft > 5): return
+        fc, p = FLAG_COL.get(f, WH), .5 + .5 * math.sin(now * 7)
+        x0, y0, x1, y1 = 20, 109, 1260, 128
+        if f == 'CHECKERED':
+            s.rc(x0, y0, x1, y1, fill='#101010', ol=WH); sq = mix('#101010', '#FFFFFF', .55 + .45 * p)
+            for i in range(124):
+                for j in range(2):
+                    if (i + j) % 2 == 0: s.rc(x0 + i * 10, y0 + j * 9.5, x0 + i * 10 + 10, y0 + j * 9.5 + 9.5, fill=sq)
+        elif f == 'BLACK': s.rc(x0, y0, x1, y1, fill=mix('#000000', '#3A3A3A', p), ol=WH)
+        else: s.rc(x0, y0, x1, y1, fill=mix(BG, fc, .3 + .45 * p), ol=fc)
+        sx = x0 + (x1 - x0) * (now * .5 % 1)                       # sweeping pulse
+        s.rc(max(x0, sx - 110), y0 + 1, sx, y1 - 1, fill=mix(fc if f != 'BLACK' else '#3A3A3A', WH, .35))
+        s.rc(450, y0 + 1, 830, y1 - 1, fill=BG, ol=fc)
+        s.tx(640, (y0 + y1) / 2, '⚑  ' + BANNER.get(f, f + ' FLAG') + '  ⚑', 11, WH if f == 'BLACK' else fc)
+
+    def radar(s, T, cx, cy, r, now):
+        """360° proximity spotter ring around the arc cluster (forward = up)."""
+        for q in range(8): s.ar(cx, cy, r, q * 45 + 4, 37, mix(BG, CY, .1), 3)
+        pulse = .5 + .5 * math.sin(now * 12); crim = mix(BG, RD, .4 + .6 * pulse)
+        for ang, d, st in sorted(T.radar, key=lambda e: -e[1]):
+            k = clamp(1 - d / 40); span = 14 + 26 * k
+            c = crim if st == 2 else mix(BG, AMBER, .5 + .5 * k) if st == 1 else mix(BG, CY, .35 + .65 * k)
+            s.ar(cx, cy, r, ang - span / 2, span, c, 4 + 8 * k)
+        if T.spot:
+            for on, a0 in ((T.spot[0], 180), (T.spot[1], 0)):
+                if on: s.ar(cx, cy, r, a0 - 22, 44, crim, 12)
+        L, R = T.side
+        s.tx(404, 142, '◀ CAR LEFT' if L else '◀ CLEAR', 12, crim if L else MU, 'w')
+        s.tx(876, 142, 'CAR RIGHT ▶' if R else 'CLEAR ▶', 12, crim if R else MU, 'e')
+
+    def relative(s, T):
+        """Compact relative timing strip: position, lap, cars around you with +/- gaps."""
+        s.panel(20, 754, 1240, 36, None, CYD, 8); n = len(T.stand)
+        s.tx(36, 772, 'P%s/%s' % (T.pos or '--', n or '--'), 15, GD, 'w')
+        s.tx(146, 772, 'LAP %d' % (T.lapn or T.nlap + 1), 12, WH, 'w')
+        if not T.stand:
+            s.tx(240, 772, 'RELATIVE // NO OPPONENT DATA FROM ' + T.source, 10, MU, 'w'); return
+        me = next((i for i, e in enumerate(T.stand) if e[3]), 0)
+        for k, (p, nm, g, you) in enumerate(T.stand[max(0, min(me - 3, n - 7)):][:7]):
+            x = 240 + k * 145
+            s.panel(x, 758, 139, 28, None, GD if you else CYD, 6, mix(PANEL, GD, .25) if you else PANEL)
+            s.tx(x + 8, 772, 'P%d' % p, 11, GD if you else CY, 'w'); s.tx(x + 38, 772, nm, 10, WH if you else TX, 'w')
+            if not you: s.tx(x + 134, 772, '%+.3f' % -g, 10, CY if g > 0 else TX, 'e')
+    def draw(s, T, E):
+        s.begin('DRIVER CLUSTER', T); now = time.time(); live = E.live()
+        # --- source selector / auto-detect status
+        x = 20
+        for name in SOURCES:
+            w = 78 if name in ('AUTO', 'DEMO') else 130; on = E.mode == name
+            lv = name in live or (name == 'DEMO' and T.source == 'DEMO')
+            s.btn(x, 48, w, 28, ('● ' if lv else '○ ') + name, lambda n=name: E.set_mode(n), on, GD if on else CY,
+                  WH if on else CY if lv else MU)
+            x += w + 4
+        if T.source == 'DEMO': st, sc = '◌ NO SIM BROADCASTING — SIMULATED HOTLAP DEMO', GD
+        elif T.source == 'ROAD REPLAY': st, sc = '▶ ROAD REPLAY ▸ ' + (E.replay.name if E.replay else ''), GD
+        elif T.source in live: st, sc = '● LINK LOCKED ▸ ' + T.source, CY
+        else: st, sc = '◌ AWAITING SIGNAL ▸ ' + T.source, RD
+        s.tx(20, 96, st, 11, sc, 'w')
+        if T.flag:
+            fc = FLAG_COL.get(T.flag, WH); blink = T.flag != 'GREEN' and int(now * 3) % 2 == 0
+            s.tx(1260, 96, '⚑ FLAG ▸ ' + T.flag, 12, mix(BG, fc, .35) if blink else fc, 'e')
+        s.banner(T, now)
+        # --- LED shift bar
+        rf = clamp(T.rpm / max(T.max_rpm, 1))
+        f = T.led if T.led is not None else clamp((rf - .62) / .35); n = int(f * 15 + .001)
+        flash = f >= .99 and int(now * 10) % 2 == 0
+        for i in range(15):
+            col = '#00FF9C' if i < 5 else '#FFC800' if i < 10 else RD
+            fill = RD if flash else col if i < n else mix(BG, col, .12)
+            s.rc(340 + i * 40, 86, 376 + i * 40, 106, fill=fill, ol=mix(BG, col, .5))
+        # --- arc reactor RPM / speed / gear
+        cx, cy, R = 640, 372, 190; mx = max(T.max_rpm, 1000)
+        s.ov(cx, cy, R + 50, ol=mix(BG, CY, .12))
+        step = 1000 if mx <= 13000 else 2000; k = 0
+        while k <= mx + 1:
+            for sub, ln in ((0, 12), (step / 2, 6)):
+                v = k + sub
+                if v > mx: continue
+                a = math.radians(225 - 270 * v / mx); ca, sa = math.cos(a), -math.sin(a); red = v >= .9 * mx
+                s.ln(cx + ca * (R + 12), cy + sa * (R + 12), cx + ca * (R + 12 + ln), cy + sa * (R + 12 + ln), c=RD if red else TX, w=2)
+                if not sub: s.tx(cx + ca * (R + 38), cy + sa * (R + 38), str(int(v / 1000)), 12, RD if red else TX)
+            k += step
+        s.ar(cx, cy, R, -45, 270, CYG, 18)
+        col = CY if rf < .85 else GD if rf < .95 else RD
+        s.ar(cx, cy, R, 225, -270 * rf, mix(BG, col, .3), 28); s.ar(cx, cy, R, 225, -270 * rf, col, 14)
+        s.ar(cx, cy, R + 30, 225 - 243, -27, RD, 3)
+        sf = clamp(T.speed / 360); s.ar(cx, cy, R - 28, -45, 270, mix(BG, GD, .12), 5); s.ar(cx, cy, R - 28, 225, -270 * sf, GD, 5)
+        s.phase = (s.phase + 2 + 14 * rf) % 360
+        for i in range(12): s.ar(cx, cy, R - 54, s.phase + i * 30, 20, mix(BG, CY, .3 + .6 * rf), 8)
+        for i in range(6): s.ar(cx, cy, R - 68, -s.phase * 1.6 + i * 60, 34, CYD, 2)
+        s.ov(cx, cy, R - 80, fill=mix(BG, CY, .06), ol=CY, w=1.5)
+        g = 'R' if T.gear < 0 else 'N' if T.gear == 0 else str(T.gear)
+        s.tx(cx, cy - 16, g, 120, RD if g == 'R' else WH)
+        s.tx(cx, cy + 60, '%.0f' % cv_spd(T.speed), 30, GD); s.tx(cx, cy + 84, UNITS['speed'], 9, MU)
+        s.tx(cx, cy - 92, '%.0f RPM' % T.rpm, 11, col)
+        # --- input vector
+        s.panel(20, 130, 375, 300, 'INPUT VECTOR // PEDALS · STEERING')
+        for i, (lab, v, c) in enumerate((('THR', T.throttle, CY), ('BRK', T.brake, RD), ('CLU', T.clutch, GD))):
+            x = 46 + i * 70; s.bar(x, 175, 44, 200, v, c, True)
+            s.tx(x + 22, 160, '%.0f' % (clamp(v) * 100), 12, WH); s.tx(x + 22, 392, lab, 10, c)
+        a, wx, wy = -T.steer * math.pi * .75, 316, 272
+        s.ov(wx, wy, 52, ol=CYD, w=6); s.ov(wx, wy, 52, ol=CY, w=1.5)
+        for o in (0, math.pi, -math.pi / 2): s.ln(wx, wy, wx + 52 * math.cos(a + o), wy - 52 * math.sin(a + o), c=CY, w=2)
+        s.ov(wx + 52 * math.cos(a + math.pi / 2), wy - 52 * math.sin(a + math.pi / 2), 5, fill=GD)
+        s.tx(wx, wy + 84, 'STEER %+.0f%%' % (T.steer * 100), 11, TX)
+        # --- annunciators
+        s.panel(20, 440, 375, 150, 'SYSTEM ANNUNCIATORS')
+        for i, (lab, on, c) in enumerate((('ABS', T.abs, GD), ('TC', T.tc, GD), ('DRS', T.drs, CY), ('PIT LIMITER', T.pit, RD))):
+            x, y = 36 + (i % 2) * 174, 472 + (i // 2) * 56
+            s.panel(x, y, 164, 44, None, c if on else CYD, 8, mix(PANEL, c, .4) if on else PANEL)
+            s.tx(x + 82, y + 22, lab, 14, WH if on else MU)
+        # --- G-force ball
+        s.panel(885, 130, 375, 300, 'G-FORCE VECTOR')
+        gx0, gy0, gr = 1072, 285, 112
+        for k in (1, 2, 3):
+            s.ov(gx0, gy0, gr * k / 3, ol=CY if k == 3 else CYD); s.tx(gx0 + gr * k / 3 * .72 + 6, gy0 - gr * k / 3 * .72, '%dG' % k, 8, MU)
+        s.ln(gx0 - gr - 8, gy0, gx0 + gr + 8, gy0, c=CYD); s.ln(gx0, gy0 - gr - 8, gx0, gy0 + gr + 8, c=CYD)
+        s.gt.append((T.gx, T.gy))
+        pts = [(gx0 + clamp(x, -3, 3) * gr / 3, gy0 + clamp(y, -3, 3) * gr / 3) for x, y in s.gt]
+        for i, (x, y) in enumerate(pts[:-1]): s.ov(x, y, 1.5 + i * .12, fill=mix(BG, GD, i / len(pts)))
+        x, y = pts[-1]; s.ov(x, y, 13, fill=mix(BG, GD, .25)); s.ov(x, y, 7, fill=GD)
+        s.tx(902, 414, 'LAT %+.2fG' % T.gx, 11, TX, 'w'); s.tx(1244, 414, 'LON %+.2fG' % T.gy, 11, TX, 'e')
+        # --- multi-monitor deploy
+        s.panel(885, 440, 375, 150, 'MULTI-DISPLAY // DEPLOY')
+        for i, (lab, wnd) in enumerate((('TIRE · BRAKE · SUSPENSION', s.app.w2), ('PIT WALL · TRACK · STRATEGY', s.app.w3))):
+            s.btn(902, 466 + i * 42, 340, 34, ('⧉ RECALL  ' if wnd.visible else '⧉ DEPLOY  ') + lab,
+                  lambda w=wnd: s.app.toggle(w), wnd.visible)
+        d = T.delta
+        s.tx(902, 570, 'LAP ' + ftime(T.cur), 12, GD, 'w')
+        s.tx(1244, 570, 'Δ ' + ('--.---' if d is None else '%+.3f' % d), 12, MU if d is None else CY if d <= 0 else RD, 'e')
+        # --- telemetry trace
+        s.panel(20, 600, 1240, 148, 'TELEMETRY TRACE // 10 s')
+        for i, (lab, c) in enumerate((('THR', CY), ('BRK', RD), ('CLU', GD), ('STR', mix(BG, WH, .6)), ('GHOST', GD))):
+            s.tx(930 + i * 64, 613, ('┅ ' if lab == 'GHOST' else '━ ') + lab, 9, c, 'w')
+        s.tr.append((T.throttle, T.brake, T.clutch, T.steer, T.dist))
+        x0, x1, y0, y1 = 40, 1240, 628, 736
+        for k in range(5): s.ln(x0, y0 + (y1 - y0) * k / 4, x1, y0 + (y1 - y0) * k / 4, c=GRID)
+        if len(s.tr) > 1:
+            n = s.tr.maxlen - 1
+            gh = T.ghost                                           # best-lap ghost (throttle + brake by distance)
+            if gh and gh[0]:
+                gd, top = gh[0], len(gh[0]) - 1
+                for arr, c in ((gh[1], GD), (gh[2], mix(BG, GD, .55))):
+                    pts = []
+                    for i, v in enumerate(s.tr):
+                        pts += [x0 + (x1 - x0) * i / n, y1 - (y1 - y0) * clamp(arr[min(bisect.bisect_left(gd, v[4]), top)])]
+                    s.ln(*pts, c=c, w=1.3, dash=(6, 4))
+            for j, c in ((3, mix(BG, WH, .6)), (2, GD), (0, CY), (1, RD)):
+                pts = []
+                for i, v in enumerate(s.tr):
+                    val = v[3] * .5 + .5 if j == 3 else v[j]
+                    pts += [x0 + (x1 - x0) * i / n, y1 - (y1 - y0) * clamp(val)]
+                s.glow(*pts, c=c, w=1.4 if j < 3 else .9)
+        s.relative(T)
+        s.radar(T, 640, 372, 244, now)                             # drawn last so it sits above the panels
+
+# ------------------------------------------------------------------ Window 2: tire / brake / suspension
+class TireWin(Hud):
+    W, H, TITLE = 1000, 660, BRAND + '  ·  TIRE · BRAKE · SUSPENSION'
+    NAMES = ('FL // FRONT LEFT', 'FR // FRONT RIGHT', 'RL // REAR LEFT', 'RR // REAR RIGHT')
+    def draw(s, T, E):
+        s.begin('TIRE · BRAKE · SUSPENSION MATRIX', T)
+        for w in range(4):
+            x, y = 20 + (w % 2) * 490, 52 + (w // 2) * 302; s.panel(x, y, 470, 290, s.NAMES[w])
+            tt = T.tire_t[w]; order = (2, 1, 0) if w % 2 == 0 else (0, 1, 2)      # outer side faces away from car
+            tx0, ty0, tw, th = x + 28, y + 42, 132, 196
+            s.rc(tx0 - 5, ty0 - 5, tx0 + tw + 5, ty0 + th + 5, ol=CYD)
+            for k, m in enumerate(order):
+                col = ramp(TIRE_RAMP, tt[m]); xx = tx0 + k * tw / 3
+                s.rc(xx + 2, ty0, xx + tw / 3 - 2, ty0 + th, fill=mix(BG, col, .7), ol=col)
+                for q in range(1, 7): s.ln(xx + 6, ty0 + q * 28, xx + tw / 3 - 6, ty0 + q * 28 - 8, c=mix(BG, col, .35), w=2)
+                s.tx(xx + tw / 6, ty0 + 14, 'IMO'[m], 10, BG); s.tx(xx + tw / 6, ty0 + th + 22, '%.0f°' % cv_tmp(tt[m]), 12, WH)
+            px = x + 190
+            s.tx(px, y + 64, fmt_prs(T.psi[w]), 30, CY, 'w'); s.tx(px + 92, y + 72, UNITS['press'], 10, MU, 'w')
+            wr = T.wear[w]; s.tx(px, y + 104, 'WEAR %.0f%%' % wr, 10, TX, 'w')
+            s.bar(px, y + 114, 130, 10, wr / 100, CY if wr > 60 else GD if wr > 30 else RD)
+            bx, by, bt = px + 65, y + 198, T.brake_t[w]; col = ramp(BRAKE_RAMP, bt)
+            for r, f in ((58, .15), (52, .35), (46, 1)): s.ov(bx, by, r, fill=mix(BG, col, f))
+            for i in range(10):
+                a = i * math.pi / 5; s.ov(bx + 36 * math.cos(a), by + 36 * math.sin(a), 3, fill=mix(BG, col, .4))
+            s.ov(bx, by, 26, fill=BG, ol=mix(BG, col, .7))
+            s.tx(bx, by - 4, '%.0f°' % cv_tmp(bt), 12, WH); s.tx(bx, by + 13, 'DISC', 7, MU)
+            sx = x + 404; s.bar(sx, y + 42, 34, 196, T.susp[w], GD, True)
+            for q in range(1, 10): s.ln(sx - 6, y + 42 + q * 19.6, sx, y + 42 + q * 19.6, c=CYD)
+            s.tx(sx + 17, y + 254, 'TRV %.0f%%' % (T.susp[w] * 100), 9, TX); s.tx(sx + 17, y + 272, 'RH %.0f mm' % T.ride[w], 9, TX)
+
+# ------------------------------------------------------------------ Window 3: pit wall / track / strategy
+class PitWin(Hud):
+    W, H, TITLE = 1100, 680, BRAND + '  ·  PIT WALL · TRACK · STRATEGY'
+    CAM0 = ((.6, .62, 1.0, 0.0, 0.0), (0.0, .45, 1.0, 0.0, 0.0), (0.0, math.pi / 2, 1.0, 0.0, 0.0))  # (yaw, pitch, zoom, px, py)
+    def __init__(s, win, app):
+        super().__init__(win, app); s.view, s.drag, s.drag_btn, s.msg, s.exag = 0, None, 1, None, False; s.reset_cam()
+        s.c.bind('<B1-Motion>', s.orbit); s.c.bind('<ButtonRelease-1>', lambda e: setattr(s, 'drag', None))
+        s.c.bind('<ButtonPress-2>', lambda e: s.start_pan(e, 2)); s.c.bind('<B2-Motion>', s.pan); s.c.bind('<ButtonRelease-2>', lambda e: setattr(s, 'drag', None))
+        s.c.bind('<ButtonPress-3>', lambda e: s.start_pan(e, 3)); s.c.bind('<B3-Motion>', s.pan); s.c.bind('<ButtonRelease-3>', lambda e: setattr(s, 'drag', None))
+        s.c.bind('<Double-Button-3>', s.reset_cam); s.c.bind('<MouseWheel>', s.wheel)
+    def reset_cam(s, e=None): s.cam = [list(c) for c in s.CAM0]
+    def wheel(s, e):
+        c = s.cam[s.view]; c[2] = clamp(c[2] * (1.15 if e.delta > 0 else 1 / 1.15), 0.3, 12.0)
+    def start_pan(s, e, btn):
+        if not hasattr(s, 's'): return
+        x1, y1, x2, y2 = s.P(20, 52, 640, 662)
+        if x1 <= e.x <= x2 and y1 <= e.y <= y2: s.drag, s.drag_btn = (e.x, e.y), btn
+    def pan(s, e):
+        if not s.drag: return
+        dx, dy = e.x - s.drag[0], e.y - s.drag[1]; s.drag = (e.x, e.y); c = s.cam[s.view]
+        c[3] += dx / (s.s or 1.0); c[4] += dy / (s.s or 1.0)
+    def click(s, e):
+        for x1, y1, x2, y2, cb in s.hits:
+            if x1 <= e.x <= x2 and y1 <= e.y <= y2: cb(); return
+        if not hasattr(s, 's'): return
+        x1, y1, x2, y2 = s.P(20, 52, 640, 662)
+        if x1 <= e.x <= x2 and y1 <= e.y <= y2: s.drag, s.drag_btn = (e.x, e.y), 1
+    def orbit(s, e):
+        if not s.drag or s.drag_btn != 1: return
+        dx, dy = e.x - s.drag[0], e.y - s.drag[1]; s.drag = (e.x, e.y); c = s.cam[s.view]
+        c[0] += dx * .008
+        if s.view < 2: c[1] = clamp(c[1] + dy * .006, .05, 1.52)
+    def strip(s, pts, c, w):                                     # polyline through projected points, broken at clipped ones
+        run = []
+        for p in pts + [None]:
+            if p: run.extend(p)
+            else:
+                if len(run) >= 4: s.ln(*run, c=c, w=w)
+                run = []
+
+    def track(s, T):
+        road, E = T.source in ROAD, s.app.E
+        s.panel(20, 52, 620, 610, 'REAL ROAD // GPS' if road else 'TRACK VECTOR MAP')
+        s.btn(196, 58, 186, 22, 'IMPORT ROAD (.CSV/.GPX)', s.app.import_road, T.source == 'ROAD REPLAY', GD)
+        for i, lab in enumerate(('3D HOLO', 'CHASE CAM', '2D TOP')):
+            s.btn(388 + i * 82, 58, 78, 22, lab, lambda i=i: setattr(s, 'view', i), s.view == i)
+        s.btn(552, 112, 80, 20, '3x EXAG' if s.exag else '1:1 SCALE', lambda: setattr(s, 'exag', not s.exag), s.exag, GD)
+        if road:
+            nm = E.replay.name if T.source == 'ROAD REPLAY' and E.replay else 'iPHONE UDP :5555 LIVE'
+            s.tx(40, 116, 'DIST %.2f km  ·  ALT %s  ·  %s' % (T.dist / 1000, fnum(T.alt, '%.0f m'), nm), 9, TX, 'w')
+        if T.source == 'ROAD REPLAY' and E.replay:
+            rp = E.replay
+            s.btn(470, 632, 76, 20, '▶ x%d' % rp.mult, rp.cycle, True, GD)
+            s.btn(552, 632, 80, 20, '■ STOP', lambda: E.set_mode('AUTO'), False, RD)
+        if s.msg and time.time() < s.msg[1]: s.tx(330, 606, s.msg[0], 10, RD)
+        L, TP, R, B = 28, 86, 632, 654; raw = T.map or list(T.path)
+        if len(raw) > 2:
+            N = [(p[0], p[1], p[2] if len(p) > 2 else 0.0, p[3] if len(p) > 3 else None, p[4] if len(p) > 4 else 0.0)
+                 for p in raw[::max(1, len(raw) // 360)]]
+            n = len(N); xs, zs, ys = [p[0] for p in N], [p[1] for p in N], [p[2] for p in N]
+            cx, cz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
+            Rn = max(max(xs) - min(xs), max(zs) - min(zs)) / 2 or 1
+            ylo, yr = min(ys), max(ys) - min(ys)
+            hz = ((.3 / yr) if s.exag else (1.0 / Rn)) if yr > .5 else 0.0
+            nrm = lambda X, Z, Y: ((X - cx) / Rn, (Y - ylo) * hz, (Z - cz) / Rn)
+            Q = [nrm(p[0], p[1], p[2]) for p in N]; car = k = None
+            if T.x is not None:
+                k = min(range(n), key=lambda i: (N[i][0] - T.x) ** 2 + (N[i][1] - T.z) ** 2)
+                car = nrm(T.x, T.z, T.y if T.y is not None else N[k][2])
+            # --- camera
+            yaw, pit, uzm, panx, pany = s.cam[s.view]; o, zm, D, S, sy0 = (0.0, 0.0, 0.0), uzm, 3.6, 205, 0
+            if s.view == 1 and car:
+                a, b = N[max(0, k - 2)], N[min(n - 1, k + 3) if road else ((k + 3) % n)]
+                yaw = math.atan2(a[0] - b[0], b[1] - a[1]) + s.cam[1][0]
+                o, zm, D, S, sy0 = car, 4.5 * uzm, 2.2, 230, 175
+            elif s.view == 2: D, S = None, 240
+            cw, sw, cp, sp = math.cos(yaw), math.sin(yaw), math.cos(pit), math.sin(pit)
+            def pr(x, y, z):
+                x, y, z = (x - o[0]) * zm, (y - o[1]) * zm, (z - o[2]) * zm
+                x1, z1 = x * cw - z * sw, x * sw + z * cw
+                up, dep = z1 * sp + y * cp, z1 * cp - y * sp
+                if D is None: f = 1.0
+                elif D + dep > .2: f = D / (D + dep)
+                else: return None
+                px, py = 330 + panx + x1 * f * S, 370 + pany + sy0 - up * f * S
+                return (px, py) if L <= px <= R and TP <= py <= B else None
+            # --- holographic base grid
+            if s.view == 1 and car: gx, gz, E, st = round(car[0] / .05) * .05, round(car[2] / .05) * .05, .6, .05
+            else: gx, gz, E, st = 0.0, 0.0, 1.2, .15
+            gc, m = mix(BG, CY, .13), int(E / st + .5)
+            for j in range(-m, m + 1):
+                for ax in (0, 1):
+                    line = []
+                    for q in range(13):
+                        a, b = -E + 2 * E * q / 12, j * st
+                        line.append(pr(gx + (a if ax == 0 else b), 0.0, gz + (b if ax == 0 else a)))
+                    s.strip(line, gc, 1)
+            # --- speed / braking heat colors
+            sv = [p[3] for p in N if p[3] is not None]; v0, v1 = (min(sv), max(sv)) if sv else (0.0, 1.0)
+            def heat(p):
+                if p[4] > .15: return mix(GD, RD, round(clamp((p[4] - .1) * 2.5) * 6) / 6)
+                if p[3] is None: return CY
+                return mix(GD, CY, round(clamp(((p[3] - v0) / ((v1 - v0) or 1) - .3) / .45) * 6) / 6)
+            cols = [heat(p) for p in N]; P2 = [pr(*q) for q in Q]
+            # --- ground shadow + elevation drop-lines
+            if s.view != 2:
+                s.strip([pr(q[0], 0.0, q[2]) for q in Q], mix(BG, CY, .22), 1)
+                if hz:
+                    for i in range(0, n, 6):
+                        g = pr(Q[i][0], 0.0, Q[i][2])
+                        if g and P2[i]: s.ln(*g, *P2[i], c=mix(BG, cols[i], .45)); s.ov(*g, 1.6, fill=mix(BG, CY, .5))
+            # --- heatmap ribbon (batched into same-colour runs)
+            runs, cur, c0 = [], [], None
+            for i in range(n if T.map and not road else n - 1):          # roads are open, circuits close
+                a, b = P2[i], P2[(i + 1) % n]
+                if not (a and b):
+                    if len(cur) >= 4: runs.append((c0, cur))
+                    cur = []; continue
+                if cols[i] != c0 or not cur:
+                    if len(cur) >= 4: runs.append((c0, cur))
+                    cur, c0 = [*a], cols[i]
+                cur.extend(b)
+            if len(cur) >= 4: runs.append((c0, cur))
+            for c, r in runs: s.ln(*r, c=mix(BG, c, .22), w=8, joinstyle='round', capstyle='round')
+            for c, r in runs: s.ln(*r, c=c, w=2.2, joinstyle='round', capstyle='round')
+            # --- sector markers
+            for kk, (X, Z) in list(T.markers.items()):
+                j = min(range(n), key=lambda i: (N[i][0] - X) ** 2 + (N[i][1] - Z) ** 2); mk = pr(*nrm(X, Z, N[j][2]))
+                if mk: s.ov(*mk, 7, ol=GD, w=2); s.tx(mk[0] + 12, mk[1] - 12, 'S%d' % (kk + 1), 11, GD, 'w')
+            # --- live car beacon
+            if car:
+                p, g, t = pr(*car), pr(car[0], 0.0, car[2]), time.time() % 1
+                if p:
+                    if s.view != 2:
+                        if g: s.ln(*g, *p, c=mix(BG, GD, .5), w=1.5); s.ov(*g, 4 + 8 * t, ol=mix(GD, BG, t))
+                        s.glow(p[0], p[1], p[0], p[1] - 36, c=GD, w=2); s.ov(p[0], p[1] - 36, 3, fill=WH)
+                    s.ov(*p, 10 + 12 * t, ol=mix(GD, BG, t), w=2); s.ov(*p, 9, fill=mix(BG, GD, .45)); s.ov(*p, 5, fill=WH)
+            s.tx(624, 100, ('ΔELEV %.1f m  ·  ' % yr if hz else '') + 'L-DRAG = ORBIT  ·  R-DRAG = PAN  ·  WHEEL = ZOOM  ·  DBL R-CLICK = RESET', 8, MU, 'e')
+            for i, (lab, c) in enumerate((('HIGH SPEED', CY), ('CORNERING', GD), ('HEAVY BRAKING', RD))):
+                s.tx(40 + i * 140, 646, '━ ' + lab, 9, c, 'w')
+
+
+        elif T.frac is not None:                                   # no coordinates: schematic loop by lap %
+            cx, cy, R = 330, 357, 230; s.ov(cx, cy, R, ol=mix(BG, CY, .2), w=10); s.ov(cx, cy, R, ol=CY, w=1.6)
+            for k in range(3):
+                a = math.pi / 2 - 2 * math.pi * k / 3; mx, my = cx + R * math.cos(a), cy - R * math.sin(a)
+                s.ov(mx, my, 7, ol=GD, w=2); s.tx(mx + 12, my - 12, 'S%d' % (k + 1), 11, GD, 'w')
+            a = math.pi / 2 - 2 * math.pi * T.frac; car = (cx + R * math.cos(a), cy - R * math.sin(a))
+            s.ov(*car, 16, fill=mix(BG, GD, .2)); s.ov(*car, 10, fill=mix(BG, GD, .5)); s.ov(*car, 5, fill=WH)
+        else: s.tx(330, 357, 'ACQUIRING TRACK GEOMETRY …', 14, MU)
+        if T.map is None and raw and not road: s.tx(330, 626, 'MAPPING — COMPLETE ONE FULL LAP TO LOCK GEOMETRY', 10, GD)
+
+    def draw(s, T, E):
+        s.begin('PIT WALL // TRACK · TIMING · STRATEGY', T)
+        s.track(T)
+        # --- timing
+        s.panel(660, 52, 420, 280, 'LAP TIMING // LIVE DELTA')
+        s.tx(684, 90, 'CURRENT', 10, MU, 'w'); s.tx(684, 122, ftime(T.cur), 30, GD, 'w')
+        d = T.delta; dc = MU if d is None else CY if d <= 0 else RD
+        s.tx(1060, 90, 'LIVE DELTA', 10, MU, 'e'); s.tx(1060, 122, '--.---' if d is None else '%+.3f' % d, 30, dc, 'e')
+        s.rc(680, 150, 1060, 160, fill=CYG, ol=CYD); s.ln(870, 146, 870, 164, c=TX)
+        if d is not None: s.rc(min(870, 870 + clamp(d / 2, -1, 1) * 190), 151, max(870, 870 + clamp(d / 2, -1, 1) * 190), 159, fill=dc)
+        s.tx(684, 186, 'LAST', 10, MU, 'w'); s.tx(684, 212, ftime(T.last), 18, WH, 'w')
+        s.tx(880, 186, 'BEST', 10, MU, 'w'); s.tx(880, 212, ftime(T.best), 18, GD, 'w')
+        for i in range(3):
+            bx = 680 + i * 128; v = T.splits[i] if T.splits[i] is not None else T.last_splits[i]
+            b = T.best_splits[i]; col = GD if v and b and v <= b + 1e-4 else CY if T.splits[i] is not None else TX
+            s.panel(bx, 246, 120, 70, None, CY if i == T.sector else CYD, 6)
+            s.tx(bx + 12, 262, 'S%d' % (i + 1), 10, GD, 'w'); s.tx(bx + 60, 292, '%.3f' % v if v else '--.---', 16, col)
+        # --- fuel
+        s.panel(660, 342, 420, 150, 'FUEL STRATEGY')
+        laps = T.fuel / T.fpl if T.fuel is not None and T.fpl else None
+        s.tx(684, 380, 'REMAINING', 10, MU, 'w'); s.tx(684, 410, fnum(T.fuel, '%.1f L'), 24, CY, 'w')
+        s.tx(870, 380, 'BURN / LAP', 10, MU); s.tx(870, 410, fnum(T.fpl, '%.2f L'), 18, WH)
+        s.tx(1060, 380, 'LAPS LEFT', 10, MU, 'e'); s.tx(1060, 410, fnum(laps, '%.1f'), 24, GD if laps is None or laps > 3 else RD, 'e')
+        s.bar(684, 442, 376, 12, (T.fuel or 0) / (T.fuel_cap or 100), CY)
+        s.tx(684, 472, 'TANK ' + fnum(T.fuel_cap, '%.0f L'), 9, MU, 'w')
+        # --- thermals / energy / environment
+        s.panel(660, 502, 420, 160, 'THERMALS · ENERGY · ENVIRONMENT')
+        for i, (lab, v, c) in enumerate((('OIL', T.oil, GD), ('WATER', T.water, CY), ('TRACK', T.track_t, TX), ('AMBIENT', T.air_t, TX))):
+            xx = 712 + i * 105; s.tx(xx, 540, lab, 10, MU); s.tx(xx, 568, fnum(cv_tmp(v), '%.0f' + UNITS['temp']), 18, c if v is not None else MU)
+        e = T.ers; s.tx(684, 602, 'ERS / BATTERY', 10, MU, 'w'); s.tx(1060, 602, fnum(e, '%.0f%%'), 12, CY, 'e')
+        s.bar(684, 616, 376, 14, (e or 0) / 100, CY)
+        for q in range(1, 20): s.ln(684 + 376 * q / 20, 616, 684 + 376 * q / 20, 630, c=PANEL)
+
+# ------------------------------------------------------------------ J.A.R.V.I.S. race engineer (winsound + Windows SAPI)
+PS_TTS = ("Add-Type -AssemblyName System.Speech; $v = New-Object System.Speech.Synthesis.SpeechSynthesizer; $v.Rate = 1; "
+          "try { $v.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Male) } catch {}; "
+          "while ($null -ne ($l = [Console]::In.ReadLine())) { if ($l) { $v.Speak($l) } }")
+
+class Voice:
+    MODES = ('VOICE', 'BEEP', 'MUTE')
+    def __init__(s): s.mode, s.cool, s.proc, s.lock = 'VOICE', {}, None, threading.Lock()
+    def ready(s, key, cd):
+        now = time.monotonic()
+        if now < s.cool.get(key, 0): return False
+        s.cool[key] = now + cd; return True
+    def beep(s, f=1850, ms=85):
+        if s.mode == 'MUTE' or not winsound: return
+        def go():
+            try: winsound.Beep(f, ms)
+            except Exception: pass
+        threading.Thread(target=go, daemon=True).start()
+    def say(s, text):
+        if s.mode == 'VOICE': threading.Thread(target=s._say, args=(text,), daemon=True).start()
+    def _say(s, text):
+        text = ''.join(ch for ch in text if ch.isalnum() or ch in ' .,:-')
+        with s.lock:
+            try:
+                if s.proc is None or s.proc.poll() is not None:
+                    s.proc = subprocess.Popen(['powershell', '-NoProfile', '-NonInteractive', '-Command', PS_TTS],
+                                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), text=True)
+                s.proc.stdin.write(text + '\n'); s.proc.stdin.flush()
+            except Exception: s.proc = None
+    def close(s):
+        try:
+            if s.proc: s.proc.kill()
+        except Exception: pass
+
+WHEELS = ('front left', 'front right', 'rear left', 'rear right')
+FLAG_SAY = {'GREEN': 'Green flag. Track is clear. Push now.', 'YELLOW': 'Yellow flag. Caution, no overtaking.',
+            'BLUE': 'Blue flag. Faster car approaching, let them through.', 'RED': 'Red flag. Session stopped.',
+            'BLACK': 'Black flag. Report to the pits.', 'WHITE': 'White flag. Slow car on track.',
+            'CHECKERED': 'Checkered flag. Excellent drive.', 'PENALTY': 'Penalty flag issued.',
+            'ORANGE': 'Meatball flag. Damage detected, pit for repairs.'}
+def say_time(t):
+    m, sec = divmod(t, 60)
+    return ('%d minute%s, ' % (m, '' if m == 1 else 's') if m else '') + '%.2f seconds' % sec
+
+class Alerts:
+    def __init__(s, V): s.V, s.src = V, None
+    def reset(s, T):
+        s.src, s.arm, s.shift, s.best, s.flag, s.side = T.source, time.monotonic() + 3, False, None, None, False
+    def check(s, T):
+        V = s.V
+        if T.source != s.src: s.reset(T)
+        armed = time.monotonic() > s.arm
+        # shift point: beep on every rising edge, voice call-out with a long cooldown
+        rf = T.rpm / max(T.max_rpm, 1)
+        sh = T.gear > 0 and (T.led >= .99 if T.led is not None else rf >= .965)
+        if sh and not s.shift and armed:
+            if V.ready('beep', .3): V.beep()
+            if V.ready('shift', 15): V.say('Shift.')
+        s.shift = sh
+        if not armed: s.best, s.flag = T.best, T.flag; return
+        # tire overheating (>105 °C average carcass)
+        hot = [(sum(T.tire_t[i]) / 3, i) for i in range(4) if sum(T.tire_t[i]) / 3 > 105]
+        if hot and V.ready('tire', 30):
+            t, i = max(hot)
+            V.say('Caution. %s tire overheating, %.0f degrees.' % (WHEELS[i].capitalize(), cv_tmp(t)))
+        # low fuel
+        laps = T.fuel / T.fpl if T.fuel is not None and T.fpl else None
+        if laps is not None and 0 < laps < 2 and V.ready('fuel', 60):
+            V.say('Box, box. Fuel critical, %.1f laps remaining.' % laps)
+        # new best lap
+        if T.best and (s.best is None or T.best < s.best - 1e-3):
+            if V.ready('best', 5): V.say('New best lap. ' + say_time(T.best))
+        if T.best: s.best = T.best
+        # flag changes
+        if T.flag != s.flag:
+            if T.flag and (s.flag or T.flag != 'GREEN') and V.ready('flag', 2): V.say(FLAG_SAY.get(T.flag, T.flag + ' flag.'))
+            s.flag = T.flag
+        # spotter call-outs on the rising edge of an alongside car
+        L, R = T.side
+        if (L or R) and not s.side and V.ready('spot', 3):
+            if V.mode == 'BEEP': V.beep(1200, 120)
+            else: V.say('Three wide.' if L and R else 'Car left.' if L else 'Car right.')
+        s.side = L or R
+
+# ------------------------------------------------------------------ persistent config
+CFG = os.path.join(os.path.dirname(os.path.abspath(sys.executable if getattr(sys, 'frozen', False) else __file__)), 'config.json')
+LOGDIR = os.path.join(os.path.dirname(CFG), 'Logs')
+def load_cfg():
+    try:
+        with open(CFG, encoding='utf-8') as f: d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception: return {}
+
+# ------------------------------------------------------------------ app
+class App:
+    def __init__(s):
+        try: ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception: pass
+        cfg = load_cfg()
+        s.theme = cfg.get('theme') if cfg.get('theme') in THEMES else 'GERMANESE'; apply_theme(s.theme)
+        for k, v in (cfg.get('units') or {}).items():
+            if k in UNIT_ALT and v in UNIT_ALT[k]: UNITS[k] = v
+        s.V = Voice(); s.V.mode = cfg.get('audio') if cfg.get('audio') in Voice.MODES else 'VOICE'; s.AL = Alerts(s.V)
+        s.T = State(); s.E = Engine(s.T)
+        if cfg.get('source') in SOURCES: s.E.mode = cfg['source']
+        s.E.start()
+        s.geo = {k: v for k, v in (cfg.get('windows') or {}).items() if isinstance(v, dict)}
+        s.mons = monitors()
+        s.root = tk.Tk(); s.w2 = TireWin(tk.Toplevel(s.root), s); s.w3 = PitWin(tk.Toplevel(s.root), s)
+        s.w1 = MainWin(s.root, s); s.place('w1', s.w1)
+        for k, w in (('w2', s.w2), ('w3', s.w3)):
+            w.win.withdraw(); w.visible = False; w.win.protocol('WM_DELETE_WINDOW', lambda w=w: s.toggle(w))
+            if s.geo.get(k, {}).get('open'): s.toggle(w, save=False)
+        s.root.protocol('WM_DELETE_WINDOW', s.quit)
+        s.tick(); s.root.mainloop()
+    def wins(s): return (('w1', s.w1), ('w2', s.w2), ('w3', s.w3))
+    def place(s, k, w):
+        """Restore saved (x, y, w, h); returns False if no valid on-screen position was applied."""
+        g = s.geo.get(k)
+        try: x, y, ww, hh = (int(g[q]) for q in ('x', 'y', 'w', 'h'))
+        except Exception: return False
+        ww, hh = max(ww, w.W // 3), max(hh, w.H // 3)
+        if any(m[0] <= x + 40 < m[2] and m[1] <= y + 20 < m[3] for m in s.mons):
+            w.win.geometry('%dx%d+%d+%d' % (ww, hh, x, y)); return True
+        w.win.geometry('%dx%d' % (ww, hh)); return False
+    def grab(s, k, w):
+        try:
+            if w.win.attributes('-fullscreen'): return
+        except Exception: pass
+        m = re.match(r'(\d+)x(\d+)\+(-?\d+)\+(-?\d+)', w.win.geometry())
+        if m: s.geo.setdefault(k, {}).update(zip(('w', 'h', 'x', 'y'), map(int, m.groups())))
+    def save(s):
+        for k, w in s.wins():
+            if w.visible: s.grab(k, w)
+            s.geo.setdefault(k, {})['open'] = w.visible
+        data = {'theme': s.theme, 'units': dict(UNITS), 'audio': s.V.mode, 'source': s.E.mode, 'windows': s.geo}
+        try:
+            with open(CFG + '.tmp', 'w', encoding='utf-8') as f: json.dump(data, f, indent=2)
+            os.replace(CFG + '.tmp', CFG)
+        except OSError: pass
+    def toggle(s, w, save=True):
+        k = 'w2' if w is s.w2 else 'w3'
+        if w.visible: s.grab(k, w); w.win.withdraw(); w.visible = False
+        else:
+            if not s.place(k, w):
+                i = 1 if w is s.w2 else 2
+                l, t = s.mons[min(i, len(s.mons) - 1)][:2]
+                off = 0 if len(s.mons) > i else 60 * i
+                w.win.geometry('+%d+%d' % (l + 40 + off, t + 40 + off))
+            w.win.deiconify(); w.visible = True; dark_title(w.win)
+        if save: s.save()
+    def cycle_theme(s):
+        n = list(THEMES); s.theme = n[(n.index(s.theme) + 1) % len(n)]; apply_theme(s.theme)
+        for _, w in s.wins(): w.win.configure(bg=BG)
+        s.save()
+    def flip_unit(s, k):
+        a, b = UNIT_ALT[k]; UNITS[k] = b if UNITS[k] == a else a; s.save()
+    def import_road(s):
+        p = filedialog.askopenfilename(parent=s.w3.win, title='IMPORT ROAD (.CSV / .GPX)',
+                                       initialdir=LOGDIR if os.path.isdir(LOGDIR) else os.path.dirname(CFG),
+                                       filetypes=[('Road / lap logs', '*.csv *.gpx'), ('All files', '*.*')])
+        if not p: return
+        try: s.E.load_road(p); s.w3.msg = None
+        except Exception as e: s.w3.msg = ('IMPORT FAILED ▸ %s' % e, time.time() + 8); traceback.print_exc()
+    def cycle_audio(s):
+        m = Voice.MODES; s.V.mode = m[(m.index(s.V.mode) + 1) % len(m)]
+        if s.V.mode == 'VOICE': s.V.say('Race engineer online.')
+        elif s.V.mode == 'BEEP': s.V.beep()
+        s.save()
+    def reset_layout(s):
+        s.geo = {}
+        for _, w in s.wins():
+            try: w.win.attributes('-fullscreen', False)
+            except Exception: pass
+        for w in (s.w2, s.w3):
+            if w.visible: w.win.withdraw(); w.visible = False
+        l, t = s.mons[0][:2]
+        s.w1.win.geometry('%dx%d+%d+%d' % (s.w1.W, s.w1.H, l + 40, t + 40)); s.root.update_idletasks(); s.save()
+    def quit(s):
+        try: s.save()
+        except Exception: traceback.print_exc()
+        s.V.close(); s.root.destroy()
+    def tick(s):
+        t0 = time.perf_counter()
+        try: s.AL.check(s.T)
+        except Exception: traceback.print_exc()
+        for w in (s.w1, s.w2, s.w3):
+            if w.visible:
+                try: w.draw(s.T, s.E)
+                except Exception: traceback.print_exc()
+        s.root.after(max(5, int(33 - (time.perf_counter() - t0) * 1000)), s.tick)
+
+if __name__ == '__main__':
+    App()
