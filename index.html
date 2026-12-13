@@ -155,6 +155,18 @@
   .presets .go { flex:1; color:var(--mu); }
   .presets .go.has { color:var(--cy); }
   .presets .set { font-size:9px; padding:0 7px; }
+  #favs { display:flex; flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; }
+  #favs:not(:empty) { margin-left:6px; }
+  .fav { display:flex; flex:none; height:36px; border:1px solid var(--gd); background:#1a1500; margin-right:4px; }
+  .fav button { background:none; border:none; color:var(--gd); font-weight:700; font-size:11px; letter-spacing:.04em; padding:0 6px; white-space:nowrap; max-width:110px; overflow:hidden; text-overflow:ellipsis; }
+  .fav button.fx { color:var(--mu); padding:0 6px 0 0; font-size:13px; }
+  .recent { display:flex; flex-wrap:wrap; gap:5px; padding:8px 10px; }
+  .recent .rc { display:flex; border:1px solid var(--line); background:#0d141c; }
+  #qRes .recent button { display:inline-block; width:auto; border:none; padding:6px 8px; font-size:11px; letter-spacing:.04em; }
+  #qRes .recent button.rx { color:var(--mu); padding:6px 7px 6px 0; }
+  #qRes .recent .rh { width:100%; color:var(--mu); font-size:9px; letter-spacing:.14em; }
+  #nbSave { flex:none; height:36px; border:1px solid var(--gd); background:#1a1500; color:var(--gd); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 9px; }
+  #nbSave.done { background:var(--gd); color:var(--bg); }
   .presets #navBtn { flex:1.3; margin-left:6px; border:1px solid var(--gn); color:var(--gn); background:#06110b; }
   /* ---- full-screen NAVIGATE mode ---- */
   body.navmode { overflow:hidden; }
@@ -204,6 +216,42 @@
   #spark { height:auto; aspect-ratio:720/110; margin-top:6px; }
   .obdbar { display:flex; align-items:center; gap:10px; margin:10px 0 6px; flex-wrap:wrap; }
   #obdTag { font-size:11px; font-weight:700; letter-spacing:.06em; color:var(--mu); }
+  /* ---- VOICE NAV chip ---- */
+  .nbBtns { flex:none; display:flex; flex-direction:column; gap:6px; align-self:flex-start; margin-left:8px; }
+  #nbVoice { height:36px; border:1px solid var(--cy); background:#04161b; color:var(--cy); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 9px; border-radius:0; white-space:nowrap; }
+  #nbVoice.off { border-color:var(--line); color:var(--mu); background:var(--pan); }
+  /* ---- UK speed limit sign + camera alert ---- */
+  .slim { position:absolute; left:4px; top:4px; width:66px; height:66px; border-radius:50%; background:#fff; border:7px solid var(--rd); display:grid;
+          place-items:center; z-index:4; box-shadow:0 0 12px rgba(0,0,0,.6); }
+  .slim b { font-size:26px; line-height:1; color:#000; font-weight:800; letter-spacing:-.02em; text-shadow:none; }
+  .slim i { position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:5px; font-style:normal; font-size:10px; font-weight:700;
+            letter-spacing:.06em; white-space:nowrap; color:#ff4d4d; text-shadow:0 0 4px #000, 0 0 8px #000; }
+  .slim.off { opacity:.35; }
+  .slim.over, .slim.cam { animation:slimF .5s steps(2) infinite; box-shadow:0 0 22px rgba(225,6,0,.9); }
+  @keyframes slimF { 0% { background:#E10600; } 100% { background:#fff; } }
+  body.navmode .slim { position:fixed; left:auto; right:10px; top:calc(env(safe-area-inset-top) + 118px); z-index:520; }
+  /* ---- trip fuel / EV cost ---- */
+  .fuelbar { display:flex; gap:6px; margin:8px 0 6px; align-items:stretch; }
+  .fuelbar label { flex:1; display:flex; align-items:center; gap:6px; background:var(--pan); border:1px solid var(--line); height:34px; padding:0 8px;
+                   color:var(--mu); font-size:10px; font-weight:700; letter-spacing:.1em; min-width:0; }
+  .fuelbar input { flex:1; min-width:0; width:100%; background:none; border:none; outline:none; color:var(--gd); font-size:15px; font-weight:700; text-align:right; }
+  /* ---- replay / share card ---- */
+  .btns.two { grid-template-columns:1fr 1fr; margin-top:6px; }
+  #replay.on { color:var(--bg); background:var(--cy); }
+  #shareCard { color:var(--gd); border-color:var(--gd); }
+  .mk-rp { width:22px; height:22px; border-radius:50%; background:#FF5BD6; border:3px solid #fff; box-shadow:0 0 14px #FF5BD6; }
+  /* ---- crash SOS banner ---- */
+  #sos { position:fixed; left:0; right:0; top:0; z-index:1100; display:none; padding:calc(env(safe-area-inset-top) + 14px) 14px 14px; text-align:center;
+         background:#E10600; border-bottom:4px solid #fff; animation:tipF .5s steps(2) infinite; box-shadow:0 10px 40px rgba(225,6,0,.6); }
+  #sos.on { display:block; }
+  #sos.calm { animation:none; background:#5a0300; }
+  #sosT { display:block; font-size:20px; letter-spacing:.12em; color:#fff; }
+  #sosN { display:block; font-size:66px; line-height:1.05; font-weight:700; color:#fff; font-variant-numeric:tabular-nums; }
+  #sosS { display:block; font-style:normal; font-size:12px; color:#ffe; letter-spacing:.05em; margin:5px 0 10px; }
+  .sosb { display:flex; gap:8px; }
+  .sosb button, .sosb a { flex:1; height:52px; display:grid; place-items:center; background:#fff; color:#7a0000; border:none; font-weight:700; font-size:14px;
+                          letter-spacing:.08em; text-decoration:none; border-radius:0; font-family:inherit; }
+  .sosb .alt { background:transparent; color:#fff; border:2px solid #fff; }
 </style>
 </head>
 <body>
@@ -222,7 +270,7 @@
   <button data-m="drive">DRIVE</button><button data-m="run">RUN &amp; HIKE</button><button data-m="flight">FLIGHT</button><button data-m="marine">MARINE</button><button data-m="offroad">4×4</button>
 </div>
 
-<div class="hero"><b id="big">0</b><span id="bigU">KM/H</span><em id="gpsTag">GPS -- · 0 PTS · IMU --</em></div>
+<div class="hero"><div id="slim" class="slim off" title="Posted speed limit (OpenStreetMap)"><b id="slimV">--</b><i id="slimC"></i></div><b id="big">0</b><span id="bigU">KM/H</span><em id="gpsTag">GPS -- · 0 PTS · IMU --</em></div>
 
 <!-- ===== DRIVE ===== -->
 <section class="panel" id="p-drive">
@@ -242,6 +290,16 @@
     <div class="cell"><i>ENGINE RPM</i><b id="eRpm">--</b></div>
     <div class="cell"><i>COOLANT</i><b id="eCool">--</b></div>
     <div class="cell"><i>BOOST · THROTTLE</i><b id="eBoost">--</b></div>
+  </div>
+  <div class="fuelbar">
+    <button class="chip" id="fuelMode">FUEL</button>
+    <label><span id="effL">MPG</span><input id="mpg" type="number" inputmode="decimal" min="0.1" step="0.1" aria-label="Efficiency"></label>
+    <label><span id="priceL">£/L</span><input id="ppl" type="number" inputmode="decimal" min="0" step="0.01" aria-label="Price"></label>
+  </div>
+  <div class="grid">
+    <div class="cell"><i id="tFuelL">TRIP FUEL USED</i><b id="tFuel">0.00 L</b></div>
+    <div class="cell hot"><i>TRIP COST</i><b id="tCost">£0.00</b></div>
+    <div class="cell"><i id="tRouteL">ROUTE EST.</i><b id="tRoute">--</b></div>
   </div>
   <div class="row">
     <canvas id="gball" width="240" height="240"></canvas>
@@ -335,11 +393,13 @@
 <div class="presets">
   <button class="chip go" id="pwork">⌂ WORK</button><button class="chip set" id="swork">SET</button>
   <button class="chip go" id="phome">⌂ HOME</button><button class="chip set" id="shome">SET</button>
+  <span id="favs"></span>
   <button class="chip" id="navBtn">▶ NAVIGATE</button>
 </div>
 <div id="navBan">
   <div id="nbG">↑</div>
   <div class="nb"><b id="nbDist"></b><b id="nbTxt">NO DESTINATION</b><em id="nbSub">SEARCH, TAP THE MAP OR USE WORK / HOME</em></div>
+  <div class="nbBtns"><button id="nbSave" aria-label="Save destination to favourites">★ SAVE</button><button id="nbVoice" aria-label="Toggle spoken turn-by-turn">🔊 VOICE NAV</button></div>
 </div>
 <div id="navFoot">
   <div><i>DISTANCE LEFT</i><b id="nbLeft">--</b></div>
@@ -390,6 +450,10 @@
   <button id="gpx" disabled>EXPORT .GPX</button>
   <button id="clr" class="warn" disabled>CLEAR</button>
 </div>
+<div class="btns two">
+  <button id="replay" disabled>▶ REPLAY</button>
+  <button id="shareCard" disabled>⇪ SHARE CARD .PNG</button>
+</div>
 <div id="status">Ready. Pick a mode, tap START and allow Location + Motion access.</div>
 <div class="meta">
   Fully offline: GPS, motion and orientation sensors are recorded on the phone and stored locally, so you can stop, close the page and
@@ -401,11 +465,20 @@
   CREW LINK relays encrypted beacons through the free public HiveMQ broker — use a long, unusual room code.<br>
   MARINE shows SOG in knots, distance in NM, COG and wave-impact G; MOB pins your GPS position instantly and ANCHOR WATCH alarms past 30 m
   (keep the page open; tap a button once so the browser allows the alarm sound). 4×4 shows live pitch/roll with a TIP-OVER CAUTION past 28°.
-  + STOP adds up to 8 via-points to the active route. The arrow glides at 60 FPS between GPS fixes using speed + heading dead-reckoning.
+  + STOP adds up to 8 via-points to the active route. The arrow glides at 60 FPS between GPS fixes using speed + heading dead-reckoning.<br>
+  VOICE NAV speaks turns, reroutes and arrival in a British (en-GB) voice where the phone has one. The speed-limit sign and speed-camera
+  alerts use free OpenStreetMap Overpass data (DRIVE / 4×4, refreshed every few hundred metres, silent offline) — OSM data can be
+  missing or out of date, so always obey the real road signs. CRASH SOS arms during a recording, NAVIGATE or Crew Link session: a
+  &gt; 4.5 G impact followed by 10 s stopped starts a 10 s cancellable countdown, then broadcasts an encrypted SOS + GPS to your Crew Link room.
+  It is not an emergency service — call 999 if you need help.
 </div>
 
 <div id="stealth"><div class="r">REC</div><div class="h">DOUBLE-TAP TO WAKE</div></div>
 <div id="alarm"><b id="alarmTxt">⚓ ANCHOR DRAG</b></div>
+<div id="sos" role="alertdialog" aria-live="assertive">
+  <b id="sosT">IMPACT DETECTED // SENDING SOS</b><span id="sosN">10</span><em id="sosS"></em>
+  <div class="sosb"><button id="sosA">✕ CANCEL — I'M OK</button><button id="sosB" class="alt">✕ DISMISS</button><a id="sosCall" class="alt" href="tel:999">☎ CALL 999</a></div>
+</div>
 
 <script>
 (() => {
@@ -546,6 +619,8 @@
     if (S.mode === 'marine') { const av = Math.abs(vg); if (av > waveNow) waveNow = av; if (av > waveMax) waveMax = av; }
     // horizontal (vehicle plane) acceleration for gx / gy
     const h = v3.sub(a, v3.mul(u, v3.dot(a, u)));
+    const imp = Math.max(Math.abs(vg), v3.len(h) / 9.81);   // crash detector: vert G or combined horizontal G
+    if (imp > SOS_G) sosImpact(imp);
     accSum = [accSum[0] + h[0], accSum[1] + h[1], accSum[2] + h[2]]; accN++;
     // roll / pitch relative to zeroed mount
     if (axF) {
@@ -720,6 +795,7 @@
     if (!window.isSecureContext) status('Warning: page is not https — Safari may block Location/Motion.');
     if (storedPending) { if (confirm('Resume the previous stored route? (Cancel = discard it and start fresh)')) resume(); else wipe(); }
     await sensors(); audioOn();
+    if (rp.on) rpStop();
     S.rec = true; recStart = Date.now(); last = null; kal.reset(); altRef = null; vPeak = 0;
     if (liveId != null) { navigator.geolocation.clearWatch(liveId); liveId = null; }
     watchId = navigator.geolocation.watchPosition(onFix, err => status('GPS error: ' + err.message),
@@ -803,7 +879,7 @@
       $('dRoll').textContent = rl;
       $('dPitch').textContent = (pitch >= 0 ? '+' : '') + pitch.toFixed(1) + '° ' + Math.round(Math.tan(clamp(pitch, -60, 60) * rad) * 100) + '%';
       $('dVert').textContent = f2(vShow);
-      obdUI();
+      obdUI(); fuelUI();
     } else if (S.mode === 'run') {
       const now = performance.now(); stepTimes = stepTimes.filter(t => now - t < 15000);
       $('rPace').textContent = paceTxt(v); $('rCad').textContent = (stepTimes.length * 4) + ' spm'; $('rSteps').textContent = steps;
@@ -838,6 +914,14 @@
       $('fPitch').textContent = (pitch >= 0 ? '+' : '') + pitch.toFixed(1) + '°'; $('fMax').textContent = altTxt(maxAlt);
     }
     ['csv', 'gpx', 'clr'].forEach(id => $(id).disabled = S.rec || !pts.length);
+    $('replay').disabled = S.rec || pts.length < 2;
+    $('shareCard').disabled = S.rec || pts.length < 2;
+    if (rp.on && pts[rp.i]) {
+      const q = pts[rp.i];
+      $('big').textContent = Math.round(spdU(q.kmh)); $('bigU').textContent = 'REPLAY · ' + spdL();
+      $('gpsTag').textContent = 'REPLAY ' + Math.round(rp.i / (pts.length - 1) * 100) + '% · ' + new Date(q.ts).toLocaleTimeString('en-GB') + ' · ' +
+                                shortDist(q.cd) + ' · G ' + f2(q.gx) + ' / ' + f2(q.gy);
+    }
   }
 
   // ---------------- canvases ----------------
@@ -1160,6 +1244,11 @@
     stops.forEach((s, i) => dot(s, '#00E5FF', 'STOP ' + (i + 1)));
     if (dest) dot(dest, '#E10600', dest.label);
     for (const id in crew) dot(crew[id], crew[id].col, crew[id].cs);
+    if (rp.on && pts[rp.i]) {   // REPLAY ghost
+      const q = pts[rp.i], s = proj(q.x, q.y, z(q));
+      x.fillStyle = 'rgba(255,91,214,.3)'; x.beginPath(); x.arc(s[0], s[1], 18, 0, 7); x.fill();
+      x.fillStyle = '#FF5BD6'; x.beginPath(); x.arc(s[0], s[1], 9, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke();
+    }
     // north indicator + HUD
     x.save(); x.translate(W - 34, 34); x.rotate(-cam.rot); x.strokeStyle = '#E10600'; x.fillStyle = '#E10600'; x.lineWidth = 2;
     x.beginPath(); x.arc(0, 0, 18, 0, 7); x.stroke(); x.beginPath(); x.moveTo(0, -15); x.lineTo(6, 2); x.lineTo(-6, 2); x.fill(); x.restore();
@@ -1193,7 +1282,7 @@
     const t = L ? clamp(-(ax * dx + ay * dy) / L, 0, 1) : 0; return Math.hypot(ax + dx * t, ay + dy * t);
   };
 
-  const X = { glWant: true, fog: false, room: '', cs: '' };
+  const X = { glWant: true, fog: false, room: '', cs: '', voice: true };
   try { Object.assign(X, JSON.parse(localStorage.getItem(XPREF) || '{}')); } catch (e) {}
   const saveX = () => { try { localStorage.setItem(XPREF, JSON.stringify(X)); } catch (e) {} };
 
@@ -1405,7 +1494,7 @@
   }
 
   // ---------- tap-to-pin + turn-by-turn navigation ----------
-  let dest = null, nav = null, navBusy = false, navT = 0, navStep = 1, navOn = false, preView = null, stops = [], stopArm = false;
+  let dest = null, nav = null, navBusy = false, navT = 0, navStep = 1, navOn = false, preView = null, stops = [], stopArm = false, navRemM = null;
   const manGlyph = s => s.type === 'arrive' ? '◎' : (s.type === 'roundabout' || s.type === 'rotary') ? '↻'
     : ({ uturn: '↶', 'sharp left': '↙', left: '↰', 'slight left': '↖', straight: '↑', 'slight right': '↗', right: '↱', 'sharp right': '↘' }[s.mod] || '↑');
   const manTxt = s => {
@@ -1419,6 +1508,7 @@
   };
   function setDest(lat, lon, label) {
     dest = { lat, lon, label: String(label || 'PIN').toUpperCase() }; nav = null; navStep = 1; stops = []; stopArm = false; stopUI();
+    vSaid.clear(); vReroute = false;
     glDest(); glNav(); liveGPS(); route(); navTick();
     status('Destination pinned · ' + dest.label + (last ? ' — routing…' : ' — waiting for GPS fix…'));
   }
@@ -1434,7 +1524,7 @@
     $('stopBtn').textContent = stopArm ? '✕ CANCEL' : '+ STOP' + (stops.length ? ' · ' + stops.length : '');
     $('mapHint').textContent = stopArm ? 'TAP MAP / SEARCH TO ADD STOP' : 'TAP MAP TO PIN DESTINATION';
   }
-  function clearDest() { dest = nav = null; stops = []; stopArm = false; stopUI(); glDest(); glNav(); liveGPS(); navTick(); status('Destination cleared.'); }
+  function clearDest() { vSaid.clear(); vReroute = false; navRemM = null; dest = nav = null; stops = []; stopArm = false; stopUI(); glDest(); glNav(); liveGPS(); navTick(); status('Destination cleared.'); }
   async function route() {
     if (!dest || !last || navBusy) return;
     navBusy = true; navT = Date.now();
@@ -1457,13 +1547,14 @@
     }
     navBusy = false;
     if (!dest) return;
-    nav = got || { src: 'DIRECT', coords: [], steps: [] }; navStep = 1;
+    nav = got || { src: 'DIRECT', coords: [], steps: [] }; navStep = 1; navGen++;
+    if (got) say(vReroute ? 'New route found.' : 'Route set. ' + sayDist(got.dist) + ', about ' + Math.max(1, Math.round(got.dur / 60)) + ' minutes.');
     glNav(); navTick();
   }
   function navTick() {
     $('navCard').classList.toggle('on', !!dest && !navOn);
     const out = (g, rot, head, nd, sub, rem, eta) => {
-      const G = $('navG'), tr = 'rotate(' + rot + 'deg)';
+      const G = $('navG'), tr = 'rotate(' + rot + 'deg)'; navRemM = rem;
       $('navTxt').textContent = (nd != null ? 'IN ' + shortDist(nd) + ' · ' : '') + head; $('navSub').textContent = sub; G.textContent = g; G.style.transform = tr;
       if (!navOn) return;
       $('nbG').textContent = g; $('nbG').style.transform = tr; $('nbTxt').textContent = head; $('nbSub').textContent = sub;
@@ -1475,10 +1566,12 @@
     if (stops.length && metres(last, stops[0]) < 25) {
       const s0 = stops.shift(); nav = null; navStep = 1; stopUI(); glDest(); buzz(200);
       status('Stop reached · ' + s0.label + ' — ' + (stops.length ? stops.length + ' stop(s) left' : 'heading to ' + dest.label));
+      say('Stop reached. ' + (stops.length ? stops.length + ' stop' + (stops.length > 1 ? 's' : '') + ' left.' : 'Continuing to ' + destName() + '.'), true);
     }
     if (!nav && !navBusy) route();
     const tg = stops[0] || dest, dd = metres(last, tg), brg = (course(last, tg) / rad + 360) % 360;
     let ddAll = dd; for (let i = 0; i < stops.length; i++) ddAll += metres(stops[i], stops[i + 1] || dest);
+    if (dd < 15 && !stops.length) vOnce('arrive', 'You have arrived at ' + destName() + '.', true);
     if (dd < 15 && !stops.length) return out('✓', 0, 'ARRIVED · ' + dest.label, null, 'WITHIN ' + shortDist(dd), dd, 0);
     if (nav && nav.steps.length > 1) {
       while (navStep < nav.steps.length - 1 && metres(last, nav.steps[navStep]) < 20) navStep++;
@@ -1486,9 +1579,14 @@
       let rem = nd; for (let i = navStep; i < nav.steps.length; i++) rem += nav.steps[i].dist;
       const eta = nav.dist ? nav.dur * rem / nav.dist : null;
       let sub = dest.label + ' · ' + nav.src + (eta != null ? ' · ' + Math.max(1, Math.round(eta / 60)) + ' MIN' : '');
+      if (S.mode === 'drive' || S.mode === 'offroad') sub += ' · ' + gbp(fuelCost(rem));
       let off = Infinity;
       for (let i = 1; i < nav.coords.length; i++) off = Math.min(off, segDist(last, nav.coords[i - 1], nav.coords[i]));
-      if (off > 60 && last.acc < 40) { sub = 'OFF ROUTE · REROUTING…'; if (Date.now() - navT > 20000) route(); }
+      if (off > 60 && last.acc < 40) {
+        sub = 'OFF ROUTE · REROUTING…';
+        if (!vReroute) { vReroute = true; say('Off route. Rerouting.', true); }
+        if (Date.now() - navT > 20000) route();
+      } else { if (off < 40) vReroute = false; voiceStep(s, nd); }
       return out(manGlyph(s), 0, manTxt(s), nd, sub, rem, eta);
     }
     glNav();
@@ -1575,6 +1673,7 @@
       if (!lt || metres(lt, c) > 3) { c.trail.push({ lat, lon }); if (c.trail.length > 400) c.trail.shift(); }
       if (!crewSel) crewSel = m.id;
       glCrew(); crewUI();
+      if (m.sos) sosRx(c, +m.g || 0);
     });
     liveGPS(); crewUI();
   }
@@ -1633,11 +1732,355 @@
     x.fillStyle = '#F5F7FA'; x.font = '700 18px sans-serif'; x.fillText(d < 30 ? 'CLOSE · LOOK AROUND' : hn.src, m, W - 12);
   }
 
+  // ================= VOICE NAV · spoken en-GB turn-by-turn (Web Speech API) =================
+  const SPEECH = 'speechSynthesis' in window;
+  let gbVoice = null, navGen = 0, vReroute = false;
+  const vSaid = new Set();
+  function pickVoice() {
+    if (!SPEECH) return;
+    const v = speechSynthesis.getVoices() || [];
+    gbVoice = v.find(x => /en[-_]GB/i.test(x.lang) && /daniel|serena|kate|arthur|martha|google uk|uk english/i.test(x.name))
+           || v.find(x => /en[-_]GB/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null;
+  }
+  if (SPEECH) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } }
+  const voiceLive = () => SPEECH && X.voice && (navOn || S.rec);
+  function say(t, urgent, force) {
+    if (!SPEECH || !X.voice || (!force && !(navOn || S.rec))) return;
+    try {
+      if (urgent) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(t);
+      if (gbVoice) u.voice = gbVoice; u.lang = gbVoice ? gbVoice.lang : 'en-GB'; u.rate = 1; u.pitch = 1;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  const vOnce = (k, t, urgent) => { if (vSaid.has(k) || !voiceLive()) return; vSaid.add(k); say(t, urgent); };
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const nice = s => String(s || '').replace(/\b[A-Z]{2,}\b/g, w => w.charAt(0) + w.slice(1).toLowerCase());   // "HIGH STREET" -> "High Street", keeps "CT1"
+  const destName = () => dest && dest.label !== 'PIN' ? nice(dest.label) : 'your destination';
+  const sayDist = m => {
+    if (S.imperial) {
+      const y = m / 0.9144; if (y < 800) return (y < 100 ? Math.max(10, Math.round(y / 10) * 10) : Math.round(y / 50) * 50) + ' yards';
+      const mi = m / 1609.344;
+      return mi < 0.6 ? 'half a mile' : mi < 0.85 ? 'three quarters of a mile' : (Math.round(mi * 10) / 10) + (mi < 1.05 ? ' mile' : ' miles');
+    }
+    if (m < 1000) return (m < 100 ? Math.max(10, Math.round(m / 10) * 10) : Math.round(m / 50) * 50) + ' metres';
+    return (Math.round(m / 100) / 10) + ' kilometres';
+  };
+  const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+  function sayStep(s) {
+    const on = s.name ? ' onto ' + nice(s.name) : '', m = (s.mod || '').toLowerCase(), dir = m.replace('slight ', '');
+    const side = dir && dir !== 'straight' ? ' on the ' + dir.replace('sharp ', '') : '';
+    if (s.type === 'arrive') return s.via ? 'you will reach stop ' + s.via : 'you will arrive at ' + destName();
+    if (s.type === 'roundabout' || s.type === 'rotary') return 'at the roundabout, ' + (s.exit ? 'take the ' + (ORD[s.exit - 1] || s.exit + 'th') + ' exit' : 'continue') + on;
+    if (m === 'uturn') return 'make a U-turn' + on;
+    if (s.type === 'on ramp') return 'take the slip road' + side + on;
+    if (s.type === 'off ramp') return 'take the exit' + side + on;
+    if (!m || m === 'straight') return 'continue straight on' + on;
+    if (s.type === 'fork') return 'keep ' + dir + on;
+    if (s.type === 'merge') return 'merge ' + dir + on;
+    return (m.startsWith('slight') ? 'bear ' : 'turn ') + dir + on;
+  }
+  function voiceStep(s, nd) {   // two call-outs per manoeuvre: early ("In 300 metres, turn left…") and at the turn ("Turn left…")
+    if (!voiceLive() || !s) return;
+    const v = last ? last.v : 0, far = Math.max(350, v * 22), near = Math.max(50, v * 6), k = 'n' + navGen + ':' + navStep;
+    if (nd <= near) { vSaid.add(k + 'a'); vOnce(k + 'b', cap(sayStep(s)) + '.', true); }
+    else if (nd <= far && nd > near * 1.6) vOnce(k + 'a', 'In ' + sayDist(nd) + ', ' + sayStep(s) + '.');
+  }
+  function voiceUI() {
+    const b = $('nbVoice'); b.classList.toggle('off', !X.voice || !SPEECH);
+    b.textContent = !SPEECH ? '🔇 NO VOICE' : (X.voice ? '🔊' : '🔇') + ' VOICE NAV';
+  }
+  $('nbVoice').onclick = () => {
+    if (!SPEECH) return status('VOICE NAV: this browser has no speech synthesis.');
+    X.voice = !X.voice; saveX(); voiceUI();
+    if (X.voice) { pickVoice(); say('Voice navigation on.', true, true); } else try { speechSynthesis.cancel(); } catch (e) {}
+    status('VOICE NAV ' + (X.voice ? 'ON · ' + (gbVoice ? gbVoice.name + ' (' + gbVoice.lang + ')' : 'default voice') : 'MUTED'));
+  };
+  voiceUI();
+
+  // ================= UK SPEED LIMIT SIGN + SPEED CAMERA ALERTS · free OSM Overpass =================
+  const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  const lim = { ways: [], cams: [], q: null, qT: 0, tryT: 0, busy: false, ep: 0, cur: null, curT: 0, overT: 0, warned: new Set() };
+  const NSL = { 'gb:nsl_single': 60, 'gb:nsl_dual': 70, 'gb:motorway': 70, 'uk:nsl_single': 60, 'uk:nsl_dual': 70, 'uk:motorway': 70, national: 60 };
+  function parseMax(s) {
+    s = String(s || '').trim().toLowerCase(); if (!s) return null;
+    if (NSL[s]) return { v: NSL[s], mph: true };
+    const m = s.match(/(\d+(?:\.\d+)?)\s*(mph)?/); if (!m || !(+m[1] > 0)) return null;
+    return { v: +m[1], mph: m[2] === 'mph' || /^(gb|uk):/.test(s) };
+  }
+  async function limFetch() {
+    if (lim.busy || !last || navigator.onLine === false || last.acc > 80) return;
+    const now = Date.now();
+    if (now - lim.tryT < 20000) return;                                              // throttle: max one query / 20 s
+    if (lim.q && metres(lim.q, last) < 220 && now - lim.qT < 180000) return;         // still inside the cached area
+    lim.busy = true; lim.tryT = now;
+    const la = last.lat.toFixed(5), lo = last.lon.toFixed(5);
+    const q = `[out:json][timeout:12];(way(around:350,${la},${lo})["highway"]["maxspeed"];node(around:1500,${la},${lo})["highway"="speed_camera"];);out body geom;`;
+    try {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 14000);
+      const r = await fetch(OVP[lim.ep % OVP.length], { method: 'POST', body: 'data=' + encodeURIComponent(q),
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+      clearTimeout(t);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json(), ways = [], cams = [];
+      for (const e of j.elements || []) {
+        if (e.type === 'way' && e.geometry && e.tags) { const ms = parseMax(e.tags.maxspeed); if (ms) ways.push({ ms, g: e.geometry.map(p => [p.lon, p.lat]) }); }
+        else if (e.type === 'node' && isFinite(e.lat) && isFinite(e.lon)) cams.push({ id: e.id, lat: e.lat, lon: e.lon, ms: parseMax(e.tags && e.tags.maxspeed) });
+      }
+      lim.ways = ways; lim.cams = cams; lim.q = { lat: last.lat, lon: last.lon }; lim.qT = Date.now();
+    } catch (e) { lim.ep++; }   // offline / busy mirror: stay silent, try the other mirror next time
+    lim.busy = false;
+  }
+  function limTick() {   // 1 Hz
+    const el = $('slim'), show = S.mode === 'drive' || S.mode === 'offroad';
+    el.style.display = show ? '' : 'none';
+    if (!show || !last) return;
+    limFetch();
+    const now = Date.now(), hd = last.hdg, moving = last.v > 3;
+    let best = null, bd = clamp(last.acc || 15, 25, 45);
+    for (const w of lim.ways) for (let i = 1; i < w.g.length; i++) {
+      let d = segDist(last, w.g[i - 1], w.g[i]);
+      if (d > bd + 15) continue;
+      if (hd != null && moving) {   // prefer the road we are travelling along (not a crossing side street)
+        const a = Math.abs(wrapPi(course({ lat: w.g[i - 1][1], lon: w.g[i - 1][0] }, { lat: w.g[i][1], lon: w.g[i][0] }) - hd));
+        if (Math.min(a, Math.PI - a) > 0.6) d += 15;
+      }
+      if (d < bd) { bd = d; best = w; }
+    }
+    if (best) { lim.cur = best.ms; lim.curT = now; } else if (now - lim.curT > 15000) lim.cur = null;
+    let cam = null, cd = 300;
+    for (const c of lim.cams) {
+      const d = metres(last, c); if (d > cd) continue;
+      if (hd != null && moving && d > 30 && Math.abs(wrapPi(course(last, c) - hd)) > 1.3) continue;   // behind us
+      cam = c; cd = d;
+    }
+    const L = lim.cur || (cam && cam.ms) || null;
+    if (cam && !lim.warned.has(cam.id)) {
+      lim.warned.add(cam.id);
+      beep(1250, 0.18, 0.25); setTimeout(() => beep(1250, 0.18, 0.25), 240); buzz([150, 80, 150]);
+      say('Speed camera ahead' + (L ? ', limit ' + Math.round(L.v) + (L.mph ? ' miles per hour' : ' kilometres per hour') : '') + '.');
+      status('📷 SPEED CAMERA within ' + shortDist(cd) + (L ? ' · limit ' + Math.round(L.v) + (L.mph ? ' mph' : ' km/h') : ''));
+    }
+    for (const id of lim.warned) { const c = lim.cams.find(z => z.id === id); if (!c || metres(last, c) > 600) lim.warned.delete(id); }
+    const limK = L ? (L.mph ? L.v * 1.609344 : L.v) : null, kmh = last.v * 3.6;
+    const over = limK != null && kmh > limK + 1.5 && now - last.t < 6000;
+    if (over && now - lim.overT > 3000) { lim.overT = now; beep(980, 0.12, 0.22); setTimeout(() => beep(760, 0.16, 0.22), 160); buzz(120); }
+    $('slimV').textContent = L ? Math.round(L.v) : '--';
+    $('slimC').textContent = cam ? '📷 ' + shortDist(cd) : (L && !L.mph ? 'KM/H' : '');
+    el.className = 'slim' + (L ? '' : ' off') + (over ? ' over' : '') + (cam ? ' cam' : '');
+  }
+
+  // ================= TRIP FUEL / EV COST (£) =================
+  const FUEL_KEY = 'germanese_fuel_v1';
+  const fuel = Object.assign({ ev: false, mpg: 45, ppl: 1.45, mpk: 3.5, ppk: 0.28 },
+                             (() => { try { return JSON.parse(localStorage.getItem(FUEL_KEY) || '{}') || {}; } catch (e) { return {}; } })());
+  const fuelSave = () => { try { localStorage.setItem(FUEL_KEY, JSON.stringify(fuel)); } catch (e) {} };
+  const fuelUse = m => { const mi = m / 1609.344; return fuel.ev ? mi / Math.max(+fuel.mpk || 0.1, 0.1) : mi / Math.max(+fuel.mpg || 1, 1) * 4.54609; };   // UK gallon
+  const fuelCost = m => fuelUse(m) * (+(fuel.ev ? fuel.ppk : fuel.ppl) || 0);
+  const gbp = v => '£' + (v < 100 ? v.toFixed(2) : Math.round(v));
+  function fuelInputs() {
+    $('fuelMode').textContent = fuel.ev ? '⚡ EV' : '⛽ FUEL'; $('fuelMode').classList.toggle('on', fuel.ev);
+    $('effL').textContent = fuel.ev ? 'MI/KWH' : 'MPG'; $('priceL').textContent = fuel.ev ? '£/KWH' : '£/L';
+    $('mpg').value = fuel.ev ? fuel.mpk : fuel.mpg; $('ppl').value = fuel.ev ? fuel.ppk : fuel.ppl;
+    $('tFuelL').textContent = fuel.ev ? 'TRIP ENERGY USED' : 'TRIP FUEL USED';
+  }
+  function fuelUI() {
+    $('tFuel').textContent = fuelUse(dist).toFixed(2) + (fuel.ev ? ' kWh' : ' L'); $('tCost').textContent = gbp(fuelCost(dist));
+    const rm = dest ? (navRemM != null ? navRemM : nav && nav.dist) : null;
+    $('tRouteL').textContent = rm ? 'ROUTE EST · ' + distTxt(rm).toUpperCase() : 'ROUTE EST.';
+    $('tRoute').textContent = rm ? gbp(fuelCost(rm)) : '--';
+  }
+  $('fuelMode').onclick = () => { fuel.ev = !fuel.ev; fuelSave(); fuelInputs(); fuelUI(); };
+  $('mpg').oninput = () => { const v = parseFloat($('mpg').value); if (v > 0) { fuel[fuel.ev ? 'mpk' : 'mpg'] = v; fuelSave(); } };
+  $('ppl').oninput = () => { const v = parseFloat($('ppl').value); if (v >= 0) { fuel[fuel.ev ? 'ppk' : 'ppl'] = v; fuelSave(); } };
+  fuelInputs();
+
+  // ================= REPLAY (ghost playback of the stored route) =================
+  const rp = { on: false, i: 0, t0: 0, dur: 0, mk: null };
+  function rpStart() {
+    if (S.rec || pts.length < 2) return status('REPLAY: stop recording first (needs a stored route).');
+    rp.on = true; rp.i = 0; rp.t0 = performance.now(); rp.dur = clamp(pts.length * 40, 12000, 45000);
+    $('replay').classList.add('on'); $('replay').textContent = '■ STOP REPLAY';
+    if (glOn && gl && window.maplibregl) {
+      const el = document.createElement('div'); el.className = 'mk-rp';
+      rp.mk = new maplibregl.Marker({ element: el }).setLngLat([pts[0].lon, pts[0].lat]).addTo(gl); glUser = Date.now();
+      let w = 180, e = -180, s = 90, n = -90;
+      for (const p of mapPts().P) { w = Math.min(w, p.lon); e = Math.max(e, p.lon); s = Math.min(s, p.lat); n = Math.max(n, p.lat); }
+      gl.fitBounds([[w, s], [e, n]], { padding: 40, duration: 900, maxZoom: 17 });
+    }
+    status('REPLAY ▶ ' + pts.length + ' points · tap SHARE CARD to export a summary image.'); ui();
+  }
+  function rpStop(done) {
+    rp.on = false; if (rp.mk) try { rp.mk.remove(); } catch (e) {} rp.mk = null;
+    $('replay').classList.remove('on'); $('replay').textContent = '▶ REPLAY';
+    if (done) status('REPLAY complete · tap SHARE CARD to export the trip summary.');
+    ui();
+  }
+  function rpTick(ts) {
+    if (!rp.on) return;
+    if (!pts.length) return rpStop();
+    const f = (ts - rp.t0) / rp.dur; if (f >= 1) return rpStop(true);
+    rp.i = Math.min(pts.length - 1, Math.max(0, Math.floor(f * (pts.length - 1))));
+    if (rp.mk && glOn) { const p = pts[rp.i]; rp.mk.setLngLat([p.lon, p.lat]); glUser = Date.now(); }
+  }
+  $('replay').onclick = () => rp.on ? rpStop() : rpStart();
+
+  // ================= 1-TAP SHARE CARD (.PNG trip summary) =================
+  function shareCard() {
+    if (pts.length < 2) return status('SHARE CARD: record a route first.');
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), F = 'Bahnschrift, "DIN Alternate", "Arial Narrow", Arial, sans-serif', n = pts.length, step = Math.max(1, Math.floor(n / 2500));
+    x.fillStyle = '#07090D'; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#121821'; x.lineWidth = 1; x.beginPath();
+    for (let i = 0; i <= W; i += 40) { x.moveTo(i, 0); x.lineTo(i, H); } for (let i = 0; i <= H; i += 40) { x.moveTo(0, i); x.lineTo(W, i); } x.stroke();
+    // header
+    const d0 = new Date(pts[0].ts), nm = $('name').value.trim().toUpperCase(), md = MODE_TAG[pts[n - 1].mode] || MODE_TAG[S.mode];
+    x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+    x.fillStyle = '#FFC800'; x.font = '700 56px ' + F; x.fillText('GERMANESE APEX', 60, 108);
+    x.fillStyle = '#F5F7FA'; x.font = '400 24px ' + F; x.fillText('TRIP SUMMARY // ' + md, 62, 148);
+    x.fillStyle = '#E10600'; x.fillRect(60, 172, 120, 6); x.fillStyle = '#FFC800'; x.fillRect(180, 174, W - 240, 2);
+    x.textAlign = 'right'; x.fillStyle = '#AEB4BE'; x.font = '400 24px ' + F;
+    x.fillText(d0.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase() + ' · ' +
+               d0.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), W - 60, 108);
+    if (nm) { x.fillStyle = '#F5F7FA'; x.font = '700 28px ' + F; x.fillText(nm.slice(0, 30), W - 60, 148, 480); }
+    // route outline (speed-coloured, red = braking)
+    const bx = 60, by = 210, bw = W - 120, bh = 620;
+    x.fillStyle = '#0C1016'; x.fillRect(bx, by, bw, bh); x.strokeStyle = '#1B222D'; x.lineWidth = 2; x.strokeRect(bx, by, bw, bh);
+    let a = Infinity, b = -Infinity, cc = Infinity, dd = -Infinity, vm = 1, pg = 0, za = Infinity, zb = -Infinity;
+    for (const p of pts) {
+      a = Math.min(a, p.x); b = Math.max(b, p.x); cc = Math.min(cc, p.y); dd = Math.max(dd, p.y); vm = Math.max(vm, p.kmh);
+      pg = Math.max(pg, Math.hypot(p.gx, p.gy), Math.abs(p.vg)); za = Math.min(za, p.alt); zb = Math.max(zb, p.alt);
+    }
+    const sc = Math.min((bw - 100) / Math.max(b - a, 20), (bh - 100) / Math.max(dd - cc, 20));
+    const P = p => [bx + bw / 2 + (p.x - (a + b) / 2) * sc, by + bh / 2 - (p.y - (cc + dd) / 2) * sc];
+    x.lineCap = x.lineJoin = 'round';
+    x.strokeStyle = 'rgba(255,200,0,.18)'; x.lineWidth = 22; x.beginPath();
+    for (let i = 0; i < n; i += step) { const q = P(pts[i]); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }
+    x.stroke(); x.lineWidth = 7;
+    for (let i = step; i < n; i += step) {
+      const p0 = P(pts[i - step]), p1 = P(pts[i]), p = pts[i];
+      x.strokeStyle = (p.mode === 'drive' && p.gy < -0.3) ? '#E10600' : `hsl(${48 + clamp(p.kmh / vm, 0, 1) * 137},100%,55%)`;
+      x.beginPath(); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); x.stroke();
+    }
+    const s0 = P(pts[0]), s1 = P(pts[n - 1]);
+    x.strokeStyle = '#2BFF88'; x.lineWidth = 6; x.beginPath(); x.arc(s0[0], s0[1], 16, 0, 7); x.stroke();
+    x.fillStyle = '#E10600'; x.beginPath(); x.arc(s1[0], s1[1], 14, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+    x.textAlign = 'left'; x.fillStyle = '#565C68'; x.font = '400 20px ' + F; x.fillText('ROUTE · ' + n + ' PTS · SPEED-COLOURED · ● START  ● FINISH', bx + 18, by + 36);
+    // stats
+    const dur = elapsed() || (pts[n - 1].ts - pts[0].ts) / 1000, avg = dur > 0 ? dist / dur * 3.6 : 0, mar = md === 'MARINE';
+    const sp = k => mar ? (k / 3.6 * KTS).toFixed(1) + ' KT' : Math.round(spdU(k)) + ' ' + spdL();
+    const stats = [['DISTANCE', mar ? (dist / NM).toFixed(2) + ' NM' : distTxt(dist).toUpperCase()], ['DURATION', tm(dur)], ['MAX SPEED', sp(vmax)],
+                   ['AVG SPEED', sp(avg)], ['PEAK G-FORCE', pg.toFixed(2) + ' G'], ['ELEV GAIN', altTxt(gain).toUpperCase()]];
+    const cw = (W - 120) / 3;
+    stats.forEach(([k, v], i) => {
+      const cx = 60 + (i % 3) * cw, cy = 860 + Math.floor(i / 3) * 150, w = cw - 14;
+      x.fillStyle = '#0C1016'; x.fillRect(cx, cy, w, 130); x.fillStyle = i === 4 ? '#E10600' : '#FFC800'; x.fillRect(cx, cy, 5, 130);
+      x.fillStyle = '#565C68'; x.font = '400 22px ' + F; x.fillText(k, cx + 22, cy + 42);
+      x.fillStyle = '#F5F7FA'; x.font = '700 48px ' + F; x.fillText(v, cx + 22, cy + 104, w - 34);
+    });
+    // elevation strip
+    const ey = 1170, eh = 80;
+    if (zb > za) {
+      x.beginPath(); x.moveTo(60, ey + eh);
+      for (let i = 0; i < n; i += step) x.lineTo(60 + i / (n - 1) * (W - 120), ey + eh - (pts[i].alt - za) / Math.max(zb - za, 5) * eh);
+      x.lineTo(W - 60, ey + eh); x.closePath();
+      const g = x.createLinearGradient(0, ey, 0, ey + eh); g.addColorStop(0, 'rgba(0,229,255,.55)'); g.addColorStop(1, 'rgba(0,229,255,.05)'); x.fillStyle = g; x.fill();
+      x.fillStyle = '#00E5FF'; x.font = '400 18px ' + F; x.fillText('ELEVATION ' + altTxt(za) + ' – ' + altTxt(zb), 64, ey + 20);
+    }
+    // footer branding
+    x.fillStyle = '#FFC800'; x.fillRect(0, H - 72, W, 72);
+    x.fillStyle = '#07090D'; x.font = '700 36px ' + F; x.textAlign = 'center'; x.fillText('@THEGERMANESECPT', W / 2, H - 24);
+    x.font = '700 16px ' + F; x.textAlign = 'left'; x.fillText('GERMANESE APEX // MOBILE', 28, H - 30);
+    x.textAlign = 'right'; x.fillText('TACTICAL TELEMETRY', W - 28, H - 30);
+    c.toBlob(bl => {
+      if (!bl) return status('SHARE CARD: image export failed.');
+      const el = document.createElement('a'), nmF = fname('png').replace(/\.png$/, '_card.png');
+      el.href = URL.createObjectURL(bl); el.download = nmF;
+      document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 5000);
+      status('Share card saved · ' + nmF);
+    }, 'image/png');
+  }
+  $('shareCard').onclick = shareCard;
+
+  // ================= AUTO CRASH / HARD-IMPACT SOS BEACON · Crew Link =================
+  const SOS_G = 4.5;
+  const sos = { hit: null, mode: '', n: 0, tmr: null, from: null };
+  function sosImpact(g) {
+    if (sos.mode === 'count') return;
+    if (!(S.rec || navOn || mq)) return;                       // armed only during an active recording / NAVIGATE / Crew Link session
+    const now = Date.now();
+    if (sos.hit && now - sos.hit.t < 3000) { sos.hit.g = Math.max(sos.hit.g, g); return; }
+    sos.hit = { t: now, g, still: 0 };
+    status('⚠ IMPACT ' + g.toFixed(1) + ' G detected — SOS countdown starts if stopped (< 2 km/h) for 10 s.');
+  }
+  function sosWatch() {   // 1 Hz
+    if (!sos.hit || sos.mode === 'count') return;
+    const now = Date.now(), fresh = last && now - last.t < 6000, kmh = fresh ? last.v * 3.6 : 0;   // GPS lost after impact = treat as stopped
+    if (kmh < 2) { if (!sos.hit.still) sos.hit.still = now; if (now - sos.hit.still >= 10000) return sosCount(); }
+    else sos.hit.still = 0;
+    if (now - sos.hit.t > 90000) { sos.hit = null; status('Impact monitor reset — vehicle kept moving.'); }
+  }
+  function sosUI(mode, title, sub) {
+    sos.mode = mode; const el = $('sos');
+    el.classList.toggle('on', !!mode); if (!mode) return;
+    el.classList.toggle('calm', mode === 'sent');
+    $('sosT').textContent = title; $('sosS').textContent = sub;
+    $('sosN').style.display = mode === 'count' ? 'block' : 'none';
+    $('sosA').textContent = { count: '✕ CANCEL — I\'M OK', sent: '✕ DISMISS', rx: '➜ ROUTE TO CREW' }[mode];
+    $('sosB').style.display = mode === 'rx' ? '' : 'none';
+    if (stealth) { stealth = false; $('stealth').classList.remove('on'); }
+  }
+  function sosCount() {
+    const h = sos.hit; sos.n = 10;
+    sosUI('count', 'IMPACT DETECTED // SENDING SOS', 'PEAK ' + h.g.toFixed(1) + ' G · ' + (last ? last.lat.toFixed(5) + ', ' + last.lon.toFixed(5) : 'NO GPS FIX') +
+          ' · ' + (mq ? 'CREW LINK ' + (mqOk ? 'READY' : 'RECONNECTING') : 'CREW LINK OFF'));
+    $('sosN').textContent = sos.n; audioOn(); beep(1400, 0.3, 0.3); buzz([600, 200, 600]);
+    say('Impact detected. Sending S O S in 10 seconds. Tap cancel if you are OK.', true, true);
+    clearInterval(sos.tmr);
+    sos.tmr = setInterval(() => {
+      sos.n--; $('sosN').textContent = Math.max(sos.n, 0); beep(sos.n <= 3 ? 1600 : 1200, 0.2, 0.3); buzz(250);
+      if (sos.n <= 0) { clearInterval(sos.tmr); sos.tmr = null; sosSend(); }
+    }, 1000);
+  }
+  async function sosSend() {
+    const h = sos.hit || { g: 0 }, p = last; sos.hit = null;
+    const where = p ? p.lat.toFixed(6) + ', ' + p.lon.toFixed(6) : 'NO GPS FIX';
+    if (!mq || !crewKey || !p) {
+      sosUI('sent', 'SOS NOT SENT · NO ' + (p ? 'CREW LINK ROOM' : 'GPS FIX'), where + ' · CALL 999 IF YOU NEED HELP');
+      return status('SOS: no active Crew Link room — your position is ' + where + '.');
+    }
+    const msg = { id: crewId, cs: X.cs, sos: 1, g: +h.g.toFixed(2), lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), acc: Math.round(p.acc), spd: 0, mode: S.mode };
+    const pub = async () => { try { if (mq) mq.publish(crewTopic + '/' + crewId, await seal(Object.assign(msg, { t: Date.now() })), { qos: 1 }); } catch (e) {} };
+    await pub(); setTimeout(pub, 4000); setTimeout(pub, 12000); setTimeout(pub, 30000);   // repeat for patchy signal
+    sosUI('sent', 'SOS SENT · CREW LINK ' + X.room, 'EMERGENCY ALERT + GPS ' + where + ' (±' + Math.round(p.acc) + ' m) broadcast to your crew' + (mqOk ? '.' : ' — queued until the relay reconnects.'));
+    status('🆘 SOS broadcast to Crew Link room ' + X.room + ' · ' + where);
+  }
+  function sosRx(c, g) {   // incoming SOS from a crew member
+    if (sos.mode === 'count') return;
+    if (sos.from && sos.from.id === c.id && Date.now() - sos.from.at < 60000) return;   // de-dupe the repeats
+    sos.from = { id: c.id, cs: c.cs, lat: c.lat, lon: c.lon, at: Date.now() }; crewSel = c.id;
+    sosUI('rx', '🆘 SOS · ' + c.cs + ' · IMPACT ' + g.toFixed(1) + ' G',
+          c.lat.toFixed(6) + ', ' + c.lon.toFixed(6) + (last ? ' · ' + shortDist(metres(last, c)) + ' AWAY' : ''));
+    for (let i = 0; i < 6; i++) setTimeout(() => beep(i % 2 ? 900 : 1500, 0.3, 0.3), i * 350);
+    buzz([700, 200, 700, 200, 700]); say('Emergency. S O S from ' + nice(c.cs) + '.', true, true);
+    status('🆘 SOS received from ' + c.cs + ' at ' + c.lat.toFixed(6) + ', ' + c.lon.toFixed(6));
+  }
+  $('sosA').onclick = () => {
+    if (sos.mode === 'count') {
+      clearInterval(sos.tmr); sos.tmr = null; sos.hit = null; sosUI('');
+      try { SPEECH && speechSynthesis.cancel(); } catch (e) {}
+      return status('SOS cancelled — glad you are OK.');
+    }
+    if (sos.mode === 'rx' && sos.from) { const f = sos.from; sosUI(''); setDest(f.lat, f.lon, 'SOS ' + f.cs); return; }
+    sosUI('');
+  };
+  $('sosB').onclick = () => sosUI('');
+
   // ---------- 1 Hz housekeeping ----------
   setInterval(() => {
     const now = Date.now();
     for (const id in crew) if (now - crew[id].seen > 120000) { delete crew[id]; if (crewSel === id) crewSel = null; }
-    navTick(); beacon(false);
+    navTick(); beacon(false); limTick(); sosWatch();
     if (anchorOn && anchorAlarm) { beep(880, 0.35, 0.25); setTimeout(() => beep(660, 0.35, 0.25), 420); buzz([400, 150, 400]); }
     if (glOn) glCrew();
     crewUI();
@@ -1648,6 +2091,7 @@
   function loop(ts) {
     requestAnimationFrame(loop);
     const dt = lastFrame ? Math.min(ts - lastFrame, 100) : 16; lastFrame = ts;
+    rpTick(ts);
     if (stealth || document.hidden) return;
     // 60 FPS: dead-reckoned arrow glide + camera follow
     glideTick(ts, dt);
@@ -1838,7 +2282,7 @@
 
   $('csv').onclick = () => save(fname('csv'), toCSV(), 'text/csv');
   $('gpx').onclick = () => save(fname('gpx'), toGPX(), 'application/gpx+xml');
-  $('clr').onclick = () => { if (confirm('Delete the route stored on this phone?')) { wipe(); ui(); status('Cleared.'); } };
+  $('clr').onclick = () => { if (confirm('Delete the route stored on this phone?')) { if (rp.on) rpStop(); wipe(); ui(); status('Cleared.'); } };
 
   $('dim').onclick = async () => { stealth = true; $('stealth').classList.add('on'); await keepAwake(true); };
   let tapT = 0;
@@ -1905,11 +2349,39 @@
     const f = qList[i]; if (!f) return;
     const c = f.geometry.coordinates, nm = qName(f.properties || {});
     $('q').value = nm; qShow(null, ''); $('q').blur();
+    addRecent(nm, c[1], c[0]);
     pickDest(c[1], c[0], nm); peekDest();
   }
+  // ---------- recent search history (last 8) ----------
+  const REC_KEY = 'germanese_recent_v1', FAV_KEY = 'germanese_favs_v1';
+  const lsGet = k => { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const lsSet = (k, a) => { try { localStorage.setItem(k, JSON.stringify(a)); } catch (e) {} };
+  let recent = lsGet(REC_KEY);
+  function addRecent(name, lat, lon) {
+    recent = [{ name, lat: +lat.toFixed(6), lon: +lon.toFixed(6) }, ...recent.filter(r => r.name !== name)].slice(0, 8);
+    lsSet(REC_KEY, recent);
+  }
+  function showRecent() {
+    const el = $('qRes');
+    if ($('q').value.trim() || !recent.length) return;
+    qList = [];
+    el.innerHTML = '<div class="recent"><span class="rh">RECENT SEARCHES</span>' + recent.map((r, i) =>
+      `<span class="rc"><button data-r="${i}">${esc(r.name)}</button><button class="rx" data-rx="${i}" aria-label="Remove">×</button></span>`).join('') + '</div>';
+    el.classList.add('on');
+  }
+  $('q').addEventListener('focus', showRecent);
+  $('q').addEventListener('click', showRecent);
+  $('qRes').addEventListener('click', e => {
+    const x = e.target.closest('button[data-rx]');
+    if (x) { e.stopPropagation(); recent.splice(+x.dataset.rx, 1); lsSet(REC_KEY, recent); if (recent.length) showRecent(); else qShow(null, ''); return; }
+    const b = e.target.closest('button[data-r]'); if (!b) return;
+    const r = recent[+b.dataset.r]; if (!r) return;
+    $('q').value = r.name; qShow(null, ''); $('q').blur();
+    addRecent(r.name, r.lat, r.lon); pickDest(r.lat, r.lon, r.name); peekDest();
+  });
   $('q').addEventListener('input', () => {
     clearTimeout(qT); const v = $('q').value.trim();
-    if (v.length < 3) return qShow(null, '');
+    if (v.length < 3) { qShow(null, ''); if (!v) showRecent(); return; }
     qT = setTimeout(() => qSearch(v), 350);
   });
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (qList.length) qPick(0); else if ($('q').value.trim().length > 1) qSearch($('q').value.trim()); } });
@@ -1934,6 +2406,30 @@
   ['work', 'home'].forEach(k => { $('p' + k).onclick = () => goPreset(k); $('s' + k).onclick = () => setPreset(k); });
   presetUI();
 
+  // ---------- ★ saved favourites ----------
+  let favs = lsGet(FAV_KEY);
+  const isFav = d => d && favs.some(f => Math.abs(f.lat - d.lat) < 1e-5 && Math.abs(f.lon - d.lon) < 1e-5);
+  function favUI() {
+    $('favs').innerHTML = favs.map((f, i) =>
+      `<span class="fav"><button data-f="${i}" title="${esc(f.name)}">★ ${esc(f.name)}</button><button class="fx" data-fx="${i}" aria-label="Remove favourite">×</button></span>`).join('');
+    const on = isFav(dest); $('nbSave').classList.toggle('done', !!on); $('nbSave').textContent = on ? '★ SAVED' : '★ SAVE';
+  }
+  $('favs').addEventListener('click', e => {
+    const x = e.target.closest('button[data-fx]');
+    if (x) { const f = favs[+x.dataset.fx]; if (f && confirm('Remove favourite ' + f.name + '?')) { favs.splice(+x.dataset.fx, 1); lsSet(FAV_KEY, favs); favUI(); } return; }
+    const b = e.target.closest('button[data-f]'); if (!b) return;
+    const f = favs[+b.dataset.f]; if (f) { pickDest(f.lat, f.lon, f.name); peekDest(); setTimeout(favUI, 0); }
+  });
+  $('nbSave').onclick = () => {
+    if (!dest) return status('No active destination to save.');
+    if (isFav(dest)) return status('★ ' + dest.label + ' is already a favourite.');
+    const name = String(dest.label || 'PIN').slice(0, 40);
+    favs.push({ name, lat: +dest.lat.toFixed(6), lon: +dest.lon.toFixed(6) }); lsSet(FAV_KEY, favs); favUI();
+    status('★ Saved ' + name + ' to favourites.');
+  };
+  setInterval(() => { const on = !!isFav(dest); if ($('nbSave').classList.contains('done') !== on) favUI(); }, 1000);
+  favUI();
+
   // ---------- full-screen NAVIGATE mode ----------
   function setNav(on) {
     if (on === navOn) return;
@@ -1948,6 +2444,7 @@
       if (!S.rec && !stealth) keepAwake(false);
     }
     liveGPS(); navTick();
+    if (on) say(dest ? 'Starting navigation to ' + destName() + (navRemM ? '. ' + sayDist(navRemM) + ' to go.' : '.') : 'Voice navigation ready.', true);
     setTimeout(() => { if (gl) gl.resize(); glKick = true; }, 80);
   }
   $('navBtn').onclick = () => setNav(!navOn);
