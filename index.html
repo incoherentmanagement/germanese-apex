@@ -230,6 +230,7 @@
   /* ---- VOICE NAV chip ---- */
   .nbBtns { flex:none; display:flex; flex-direction:column; gap:6px; align-self:flex-start; margin-left:8px; }
   #nbVoice { height:36px; border:1px solid var(--cy); background:#04161b; color:var(--cy); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 9px; border-radius:0; white-space:nowrap; }
+  #nbVSel { height:36px; max-width:150px; border:1px solid var(--cy); background:#04161b; color:var(--cy); font-weight:700; font-size:11px; letter-spacing:.04em; padding:0 6px; border-radius:10px; }
   #nbVoice.off { border-color:var(--line); color:var(--mu); background:var(--pan); }
   #nbVTest { height:36px; border:1px solid var(--cy); background:#04161b; color:var(--cy); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 9px; border-radius:10px; white-space:nowrap; }
   /* ---- UK speed limit sign + camera alert ---- */
@@ -904,7 +905,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
 <div id="navBan">
   <div id="nbG">↑</div>
   <div class="nb"><b id="nbDist"></b><b id="nbTxt">NO DESTINATION</b><em id="nbSub">SEARCH, TAP THE MAP OR USE WORK / HOME</em></div>
-  <div class="nbBtns"><button id="nbSave" aria-label="Save destination to favourites">★ SAVE</button><button id="nbVoice" aria-label="Toggle spoken turn-by-turn">🔊 VOICE NAV</button><button id="nbVTest" aria-label="Test spoken voice guidance">🔊 TEST VOICE</button></div>
+  <div class="nbBtns"><button id="nbSave" aria-label="Save destination to favourites">★ SAVE</button><button id="nbVoice" aria-label="Toggle spoken turn-by-turn">🔊 VOICE NAV</button><button id="nbVTest" aria-label="Test spoken voice guidance">🔊 TEST VOICE</button><select id="nbVSel" aria-label="Choose spoken voice"><option value="">VOICE: AUTO</option></select></div>
 </div>
 <div id="navFoot">
   <div><i>DISTANCE LEFT</i><b id="nbLeft">--</b></div>
@@ -941,6 +942,9 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
   </div>
   <button class="tool crew" id="crewGo">CONNECT &amp; SHARE LOCATION</button>
   <div class="meta" id="crewMsg">Everyone with the same room code sees each other live. Beacons are AES-256 encrypted with a key derived from the room code.</div>
+  <div class="crewin" style="margin-top:8px"><input id="cloneUrl" maxlength="100" placeholder="CLONE SERVER URL · http://192.168.1.20:5610" autocomplete="off" spellcheck="false" inputmode="url"></div>
+  <div class="fbtns" style="margin-top:6px"><button id="cloneMode">VOICE: UK TTS</button><button id="cloneRec">🎙 RECORD SAMPLE</button></div>
+  <div class="meta" id="cloneMsg">MY CLONE speaks every turn and street name in your own voice, synthesised by the PC (Germanese Apex · VOICE pill → CLONE) using the room code above. Clips are cached on this phone; offline it falls back to the UK en-GB voice.</div>
   <div id="crewList"></div>
   <div class="row">
     <canvas id="finder" width="300" height="300"></canvas>
@@ -2748,10 +2752,23 @@ const _ADMIN_PASS  = '9482';
     let v = []; try { v = speechSynthesis.getVoices() || []; } catch (e) {}
     if (!v.length) return;                 // iOS/Chrome load voices asynchronously: wait for 'voiceschanged'
     const gb = v.filter(x => String(x.lang || '').replace('_', '-').startsWith('en-GB'));
+    voiceList(v, gb);
+    let uri = ''; try { uri = localStorage.getItem('gx_voice_uri') || ''; } catch (e) {}
+    const chosen = uri && v.find(x => x.voiceURI === uri);
+    if (chosen) { gbVoice = chosen; return; }
     gbVoice = ['daniel', 'serena', 'arthur', 'martha'].map(n => gb.find(x => x.name.toLowerCase().includes(n))).find(Boolean)
            || gb.find(x => /kate|google uk|uk english/i.test(x.name))
            || gb.find(x => x.localService) || gb.find(x => x.default) || gb[0]
            || v.find(x => /^en/i.test(x.lang)) || null;   // null = browser default voice with lang en-GB
+  }
+  function voiceList(v, gb) {   // VOICE dropdown: en-GB voices (plus all English ones if the device has < 2 UK voices)
+    const sel = $('nbVSel'); if (!sel) return;
+    const list = gb.length >= 2 ? gb : gb.concat(v.filter(x => /^en/i.test(x.lang) && !gb.includes(x)));
+    const key = list.map(x => x.voiceURI).join('|'); if (sel.dataset.k === key) return; sel.dataset.k = key;
+    let uri = ''; try { uri = localStorage.getItem('gx_voice_uri') || ''; } catch (e) {}
+    sel.innerHTML = '<option value="">VOICE: AUTO</option>';
+    list.forEach(x => { const o = document.createElement('option'); o.value = x.voiceURI; o.textContent = x.name + ' (' + x.lang + ')'; sel.appendChild(o); });
+    sel.value = list.some(x => x.voiceURI === uri) ? uri : '';
   }
   if (SPEECH) { let n = 0; const t = setInterval(() => { if (gbVoice || ++n > 20) return clearInterval(t); pickVoice(); }, 250); }
   if (SPEECH) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } }
@@ -2775,6 +2792,10 @@ const _ADMIN_PASS  = '9482';
   }
   function say(t, urgent, force) {
     if (!SPEECH || !X.voice || (!force && !(navOn || S.rec))) return;
+    if (cloneSay(t, urgent)) return;        // MY CLONE: cached / PC-synthesised clip, falls back to ttsSay itself
+    ttsSay(t, urgent);
+  }
+  function ttsSay(t, urgent) {
     try {
       if (!gbVoice) pickVoice();
       if (urgent) speechSynthesis.cancel();
@@ -2812,6 +2833,7 @@ const _ADMIN_PASS  = '9482';
   function voiceStep(s, nd) {   // two call-outs per manoeuvre: early ("In 300 metres, turn left…") and at the turn ("Turn left…")
     if (!voiceLive() || !s) return;
     const v = last ? last.v : 0, far = Math.max(350, v * 22), near = Math.max(50, v * 6), k = 'n' + navGen + ':' + navStep;
+    if (X.clone && nd <= far * 2) clonePrefetch(cap(sayStep(s)) + '.');   // warm the at-the-turn clip before it is needed
     if (nd <= near) { vSaid.add(k + 'a'); vOnce(k + 'b', cap(sayStep(s)) + '.', true); }
     else if (nd <= far && nd > near * 1.6) vOnce(k + 'a', 'In ' + sayDist(nd) + ', ' + sayStep(s) + '.');
   }
@@ -2829,6 +2851,13 @@ const _ADMIN_PASS  = '9482';
   }
   $('nbVoice').addEventListener('click', voiceToggle);
   $('hdrVoice').addEventListener('click', voiceToggle);
+  $('nbVSel').addEventListener('change', e => {   // save + immediate preview (inside the user gesture for iOS)
+    try { localStorage.setItem('gx_voice_uri', e.target.value); } catch (er) {}
+    if (window.__gaAudioUnlock) window.__gaAudioUnlock(true);
+    if (!SPEECH) return status('VOICE: this browser has no speech synthesis.');
+    try { pickVoice(); speechSynthesis.cancel(); speechSynthesis.resume(); speechSynthesis.speak(mkUtt('This is your Germanese Apex voice.')); } catch (er) {}
+    status('VOICE · ' + (gbVoice ? gbVoice.name + ' (' + gbVoice.lang + ')' : 'default voice'));
+  });
   $('nbVTest').addEventListener('click', () => {   // speaks even when VOICE NAV is muted, synchronously inside the tap (iOS)
     const SILENT = ' — no sound? Check the iPhone Ring/Silent switch on the left edge (orange = silent) and the volume.';
     if (window.__gaAudioUnlock) window.__gaAudioUnlock(true);
@@ -2843,6 +2872,148 @@ const _ADMIN_PASS  = '9482';
     } catch (e) { status('VOICE TEST FAILED' + SILENT); }
   });
   voiceUI();
+
+  // ================= MY CLONE · your own zero-shot cloned voice, synthesised by the PC (GermaneseApex :5610) =================
+  // IndexedDB first (instant + offline), else GET <server>/tts, cache, play via an unlocked <audio>; any miss -> ttsSay (en-GB).
+  const CLONE_DB = 'gx_cloned_voice_cache', clonePre = new Set();
+  let cloneDown = 0, cloneAudio = null, cloneStop = null, cloneTok = 0, cloneQ = Promise.resolve(), cloneRecOn = false, cloneSilent = '', cloneUnlocked = false;
+  const cloneMsg = t => { const m = $('cloneMsg'); if (m) m.textContent = t; };
+  const cloneBase = () => { const u = String(X.cloneUrl || '').trim().replace(/\/+$/, ''); return !u ? '' : /^https?:\/\//i.test(u) ? u : 'http://' + u; };
+  const cloneRoom = () => ($('room').value || X.room || 'GERMANESE-KENT').trim().toUpperCase();
+  const cloneMixed = () => location.protocol === 'https:' && /^http:/i.test(cloneBase());
+  const cloneKey = t => (X.cloneRef || '0') + '|' + t;
+  const MIXED = '⚠ This page is https but the clone server is http: the phone browser blocks that. Use an https URL to the PC (e.g. a Tailscale Serve / cloudflared tunnel) or open the app over http on your LAN. Using the UK voice meanwhile.';
+  function encodeWav(f, sr) {
+    const b = new ArrayBuffer(44 + f.length * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + f.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, f.length * 2, true);
+    for (let i = 0; i < f.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, f[i])) * 32767, true);
+    return new Blob([b], { type: 'audio/wav' });
+  }
+  function cloneDb() {
+    return cloneDb.p || (cloneDb.p = new Promise((ok, no) => {
+      if (!window.indexedDB) return no(new Error('no IndexedDB'));
+      const r = indexedDB.open(CLONE_DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('clips');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    }).catch(e => { cloneDb.p = null; throw e; }));
+  }
+  async function idbGet(k) {
+    try { const db = await cloneDb(); return await new Promise(ok => { const q = db.transaction('clips').objectStore('clips').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); }
+    catch (e) { return null; }
+  }
+  async function idbPut(k, ab) {   // ArrayBuffer (safer than Blob in older iOS IndexedDB); trims to ~300 clips
+    try {
+      const st = (await cloneDb()).transaction('clips', 'readwrite').objectStore('clips'); st.put(ab, k);
+      const c = st.count(); c.onsuccess = () => { if (c.result > 300) { let n = 60; st.openCursor().onsuccess = e => { const cur = e.target.result; if (cur && n-- > 0) { cur.delete(); cur.continue(); } }; } };
+    } catch (e) {}
+  }
+  async function cloneFetch(t, ms) {
+    const base = cloneBase();
+    if (!base || cloneMixed() || navigator.onLine === false || Date.now() < cloneDown) return null;   // offline: no wait
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    try {
+      const r = await fetch(base + '/tts?text=' + encodeURIComponent(t), { headers: { 'X-Room': cloneRoom() }, signal: ac.signal, cache: 'no-store' });
+      if (!r.ok) { if (r.status === 403) cloneMsg('✕ PC rejected the room code: use the same ROOM CODE as CONVOY on the PC.'); return null; }
+      const ab = await r.arrayBuffer(); if (ab.byteLength < 100) return null;
+      idbPut(cloneKey(t), ab); return ab;
+    } catch (e) { cloneDown = Date.now() + (e && e.name === 'AbortError' ? 10000 : 30000); return null; }
+    finally { clearTimeout(tm); }
+  }
+  async function clonePrefetch(t) {
+    if (!X.clone || clonePre.has(t)) return; clonePre.add(t);
+    if (!(await idbGet(cloneKey(t)))) cloneFetch(t, 20000);
+  }
+  function clonePlay(ab) {
+    return new Promise(ok => {
+      try {
+        const a = cloneAudio || (cloneAudio = new Audio()); a.playsInline = true;
+        const url = URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+        const done = v => { a.onended = a.onerror = null; cloneStop = null; URL.revokeObjectURL(url); ok(v); };
+        cloneStop = () => { try { a.pause(); } catch (e) {} done(false); };
+        a.onended = () => done(true); a.onerror = () => done(false);
+        a.src = url; const p = a.play(); if (p && p.catch) p.catch(() => done(false));
+      } catch (e) { ok(false); }
+    });
+  }
+  function cloneUnlock() {   // inside a tap: play a silent WAV so later programmatic play() is allowed (iOS)
+    try {
+      const a = cloneAudio || (cloneAudio = new Audio()); a.playsInline = true;
+      if (!a.paused) return;
+      a.src = cloneSilent || (cloneSilent = URL.createObjectURL(encodeWav(new Float32Array(480), 24000)));
+      const p = a.play(); if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (X.clone && !cloneUnlocked) { cloneUnlocked = true; cloneUnlock(); } }, { capture: true, passive: true }));
+  function cloneSay(t, urgent) {   // true = handled here (cloned clip, or its own en-GB fallback)
+    if (!X.clone || !cloneBase()) return false;
+    if (urgent) { ++cloneTok; if (cloneStop) cloneStop(); try { speechSynthesis.cancel(); } catch (e) {} }
+    const tok = cloneTok, get = idbGet(cloneKey(t)).then(ab => ab || cloneFetch(t, urgent ? 3500 : 6000));
+    cloneQ = (urgent ? Promise.resolve() : cloneQ).then(async () => {
+      const ab = await get;
+      if (tok !== cloneTok) return;                                 // superseded by an urgent call-out
+      if (!ab || (!(await clonePlay(ab)) && tok === cloneTok)) ttsSay(t, urgent);
+    }).catch(() => {});
+    return true;
+  }
+  async function clonePing() {
+    if (!cloneBase()) { cloneMsg('Enter the Clone Server URL: the PC running Germanese Apex, port 5610.'); return null; }
+    if (cloneMixed()) { cloneMsg(MIXED); return null; }
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 4000);
+    try {
+      const r = await fetch(cloneBase() + '/ping', { headers: { 'X-Room': cloneRoom() }, signal: ac.signal, cache: 'no-store' });
+      if (r.status === 403) { cloneMsg('✕ PC rejected the room code: use the same ROOM CODE as CONVOY on the PC.'); return null; }
+      const j = await r.json(); if (j.refh && j.refh !== X.cloneRef) { X.cloneRef = j.refh; saveX(); clonePre.clear(); }
+      cloneDown = 0;
+      cloneMsg('● PC ONLINE · engine ' + (j.kind || 'NOT INSTALLED (PC: ⤓ INSTALL CLONE)') + ' · ' + String(j.state || '').toLowerCase() +
+               ' · sample ' + (j.ref ? 'ready' : 'MISSING: tap 🎙 RECORD SAMPLE'));
+      return j;
+    } catch (e) { cloneMsg('○ PC unreachable: speaking with the UK en-GB voice (clips already cached still play in your voice).'); return null; }
+    finally { clearTimeout(tm); }
+  }
+  async function cloneRecord() {
+    if (cloneRecOn) return;
+    if (!cloneBase()) return cloneMsg('Enter the Clone Server URL first: the PC running Germanese Apex, port 5610.');
+    if (cloneMixed()) return cloneMsg(MIXED);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return cloneMsg('✕ Microphone unavailable: it needs a secure (https) page.');
+    const btn = $('cloneRec'); let stream = null, ctx = null;
+    cloneRecOn = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true } });
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(4096, 1, 1), bufs = [];
+      sp.onaudioprocess = e => bufs.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      src.connect(sp); sp.connect(ctx.destination);                 // output stays silent (buffer never written)
+      for (let s = 15; s > 0; s--) { btn.textContent = '● REC ' + s + 's'; cloneMsg('Recording: read any sentence naturally, close to the phone… ' + s + 's'); await new Promise(r => setTimeout(r, 1000)); }
+      sp.disconnect(); src.disconnect();
+      const n = bufs.reduce((a, b) => a + b.length, 0), pcm = new Float32Array(n); let o = 0; for (const b of bufs) { pcm.set(b, o); o += b.length; }
+      cloneMsg('Uploading sample to the PC…');
+      const r = await fetch(cloneBase() + '/ref', { method: 'POST', headers: { 'X-Room': cloneRoom(), 'Content-Type': 'audio/wav' }, body: encodeWav(pcm, ctx.sampleRate) });
+      if (!r.ok) throw new Error(r.status === 403 ? 'room code rejected by the PC' : 'upload failed (' + r.status + ')');
+      cloneMsg('✓ SAMPLE SAVED on the PC (Logs/my_voice_ref.wav).'); await clonePing();
+      if (X.clone) say('Voice clone calibrated. This is your Germanese Apex voice.', true, true);
+    } catch (e) { cloneMsg('✕ RECORD SAMPLE: ' + (e && e.message || e)); }
+    finally {
+      cloneRecOn = false; btn.textContent = '🎙 RECORD SAMPLE';
+      try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      try { ctx && ctx.close(); } catch (e) {}
+    }
+  }
+  function cloneUI() {
+    const b = $('cloneMode'); b.textContent = 'VOICE: ' + (X.clone ? 'MY CLONE' : 'UK TTS');
+    b.style.background = X.clone ? 'var(--gn)' : ''; b.style.color = X.clone ? '#000' : '';
+  }
+  $('cloneMode').addEventListener('click', () => {
+    X.clone = !X.clone; saveX(); cloneUI();
+    if (!X.clone) { if (cloneStop) cloneStop(); return status('VOICE: UK TTS (en-GB)'); }
+    cloneUnlocked = true; cloneUnlock();
+    status('VOICE: MY CLONE · falls back to UK en-GB when the PC is offline');
+    clonePing().then(j => { if (j && j.ref) say('This is your cloned Germanese Apex voice.', true, true); });
+  });
+  $('cloneRec').addEventListener('click', cloneRecord);
+  $('cloneUrl').value = X.cloneUrl || '';
+  $('cloneUrl').addEventListener('change', e => { X.cloneUrl = e.target.value.trim(); saveX(); clonePing(); });
+  cloneUI(); if (X.clone && cloneBase()) setTimeout(clonePing, 1500);
 
   // ================= UK SPEED LIMIT SIGN + SPEED CAMERA ALERTS · free OSM Overpass =================
   const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
