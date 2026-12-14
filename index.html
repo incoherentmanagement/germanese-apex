@@ -259,7 +259,18 @@
   #slateFx { position:fixed; inset:0; z-index:9999; pointer-events:none; display:none; }
   #camBox { display:none; position:relative; margin:4px 8px; border:1px solid var(--line); }
   #camBox.on { display:block; }
-  #camBox canvas { width:100%; display:block; aspect-ratio:16/9; background:#000; }
+  #camBox.on { display:flex; flex-direction:column; }
+  #camBox canvas, #camV { display:block; width:100%; height:auto; aspect-ratio:16 / 9; max-height:220px; object-fit:cover; flex-shrink:0; background:#000; }
+  /* ---- route option pills (OSRM alternatives) ---- */
+  #rtOpts { display:none; gap:6px; margin-top:6px; }
+  #rtOpts.on { display:flex; }
+  #rtOpts button { flex:1; min-width:0; height:44px; padding:0 6px; background:var(--pan); color:var(--tx); border:1px solid var(--line); border-radius:0;
+                   font-family:inherit; font-weight:700; font-size:11px; line-height:1.15; letter-spacing:.05em; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #rtOpts button i { display:block; font-style:normal; font-size:12px; color:var(--wh); font-variant-numeric:tabular-nums; }
+  #rtOpts button.sel { border-color:var(--cy); color:var(--cy); box-shadow:inset 0 0 0 1px var(--cy); }
+  #rtOpts button.sel.alt { border-color:var(--gd); color:var(--gd); box-shadow:inset 0 0 0 1px var(--gd); }
+  body.navmode #rtOpts.on { position:fixed; left:8px; right:8px; bottom:calc(env(safe-area-inset-bottom) + 74px); z-index:511; margin:0; }
+  body.navmode #rtOpts button { background:rgba(7,9,13,.92); }
   #camTag { position:absolute; left:6px; bottom:4px; font:700 11px sans-serif; color:var(--gd); text-shadow:0 0 3px #000; }
   #camTag.warn { color:#E10600; }
 @media (orientation: portrait) {
@@ -268,7 +279,7 @@
     height: 44vh !important;
     flex-shrink: 0 !important;
   }
-  video {
+  video:not(#camV) {
     object-fit: cover !important;
     width: 100% !important;
     height: 100% !important;
@@ -456,6 +467,7 @@
   <div class="nt"><b id="navTxt">--</b><em id="navSub">--</em></div>
   <button class="chip red" id="navX">✕ PIN</button>
 </div>
+<div id="rtOpts"></div>
 <button class="tool crew" id="crewBtn">⌖ CREW LINK</button>
 <div id="crewP">
   <div class="crewin">
@@ -1432,13 +1444,21 @@
       layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': font, 'text-size': 11.5, 'text-anchor': 'top',
                 'text-offset': [0, 0.4], 'text-max-width': 8, 'text-padding': 4 },
       paint: { 'text-color': '#7CFFEA', 'text-halo-color': 'rgba(0,0,0,0.95)', 'text-halo-width': 1.8 } });
-    for (const id of ['trk', 'nav', 'crew']) gl.addSource(id, { type: 'geojson', data: EMPTY() });
-    const rl = { 'line-cap': 'round', 'line-join': 'round' };   // route lines sit under the labels so names stay readable
+    for (const id of ['trk', 'nav', 'navalt', 'crew']) gl.addSource(id, { type: 'geojson', data: EMPTY() });
+    const rl = { 'line-cap': 'round', 'line-join': 'round' };
     gl.addLayer({ id: 'crew-l', type: 'line', source: 'crew', layout: rl, paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-opacity': 0.8, 'line-dasharray': [2, 1.5] } }, before);
-    gl.addLayer({ id: 'nav-glow', type: 'line', source: 'nav', layout: rl, paint: { 'line-color': '#00E5FF', 'line-width': 14, 'line-opacity': 0.18, 'line-blur': 6 } }, before);
-    gl.addLayer({ id: 'nav-l', type: 'line', source: 'nav', layout: rl, paint: { 'line-color': '#00E5FF', 'line-width': 5, 'line-opacity': 0.9 } }, before);
     gl.addLayer({ id: 'trk-glow', type: 'line', source: 'trk', layout: rl, paint: { 'line-color': '#FFC800', 'line-width': 12, 'line-opacity': 0.22, 'line-blur': 6 } }, before);
     gl.addLayer({ id: 'trk-l', type: 'line', source: 'trk', layout: rl, paint: { 'line-color': ['get', 'c'], 'line-width': 4 } }, before);
+    // navigation route: alternative (dim), gold glow, wide dark casing, bright 8 px core
+    gl.addLayer({ id: 'route-alt', type: 'line', source: 'navalt', layout: rl, paint: { 'line-color': '#7FA9B3', 'line-width': 6, 'line-opacity': 0.55 } });
+    gl.addLayer({ id: 'route-glow', type: 'line', source: 'nav', layout: rl, paint: { 'line-color': '#FFC800', 'line-width': 22, 'line-opacity': 0.28, 'line-blur': 8 } });
+    gl.addLayer({ id: 'route-casing', type: 'line', source: 'nav', layout: rl, paint: { 'line-color': '#05080C', 'line-width': 14, 'line-opacity': 0.92 } });
+    gl.addLayer({ id: 'route-line', type: 'line', source: 'nav', layout: rl, paint: { 'line-color': '#00E5FF', 'line-width': 8, 'line-opacity': 1 } });
+    // lift the route above every road, bridge and 3D-building layer (only text labels stay on top so street names remain readable)
+    const L = gl.getStyle().layers, RT = ['route-alt', 'route-glow', 'route-casing', 'route-line'];
+    let lastGeo = -1; L.forEach((l, i) => { if (l.type !== 'symbol' && !RT.includes(l.id)) lastGeo = i; });
+    const above = (L.slice(lastGeo + 1).find(l => l.type === 'symbol' && !RT.includes(l.id)) || {}).id;
+    for (const id of RT) try { gl.moveLayer(id, above); } catch (e) {}
     const me = document.createElement('div'); me.className = 'mk-me';
     meMk = new maplibregl.Marker({ element: me, rotationAlignment: 'map', pitchAlignment: 'map' });
     gl.on('click', e => {
@@ -1449,7 +1469,7 @@
     const touch = e => { if (e.originalEvent) glUser = Date.now(); };
     ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach(ev => gl.on(ev, touch));
     gl.on('render', () => { fogNeed = true; });
-    glTrk(); glNav(); glDest(); glCrew();
+    glTrk(); glNav(); glDest(); glCrew(); rtUI();
   }
   function glTrk() {
     if (!gl || !gl.getSource('trk')) return;
@@ -1464,8 +1484,14 @@
   function glNav() {
     if (!gl || !gl.getSource('nav')) return;
     let c = [];
-    if (dest && nav) c = nav.coords.length > 1 ? nav.coords : (last ? [[last.lon, last.lat], ...stops.map(s => [s.lon, s.lat]), [dest.lon, dest.lat]] : []);
+    if (dest && nav) {
+      if (nav.coords.length > 1) { const p = navTrim(); c = p ? [p, ...nav.coords.slice(nav.ix + 1)] : nav.coords; }   // trim what is already driven
+      else c = last ? [[last.lon, last.lat], ...stops.map(s => [s.lon, s.lat]), [dest.lon, dest.lat]] : [];
+    }
     gl.getSource('nav').setData(c.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } } : EMPTY());
+    const alts = dest && navAlts.includes(nav) ? navAlts.filter(a => a !== nav) : [];
+    if (gl.getSource('navalt')) gl.getSource('navalt').setData({ type: 'FeatureCollection',
+      features: alts.map(a => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: a.coords } })) });
   }
   function glDest() {
     if (!gl || !window.maplibregl) return;
@@ -1518,13 +1544,16 @@
       meMk.setLngLat([me.lon, me.lat]); if (!meOn) { meMk.addTo(gl); meOn = true; }
       if (glide.ok) meMk.setRotation(glide.h); else { const h = myHdg(); meMk.setRotation(h == null ? 0 : h); }
     }
+    if (dest && nav && nav.coords.length > 1 && ts - navTrimT > 250) { navTrimT = ts; glNav(); }   // ~4 Hz route trim behind the car
     if (S.view !== 'follow' || !me) return;
     if (!glKick && Date.now() - glUser < (navOn ? 6000 : 12000)) return;
     glKick = false;
     const k = 1 - Math.exp(-dt / 350), sp = last ? last.v : 0, h = glide.ok ? glide.h : myHdg(), Hc = gl.getContainer().clientHeight;
-    const zt = clamp(17.6 - Math.log2(1 + sp / 5), 14.5, 17.8), z0 = gl.getZoom(), p0 = gl.getPitch(), b0 = gl.getBearing();
-    camPad += (Hc * (navOn ? 0.54 : 0.44) - camPad) * k;
-    gl.jumpTo({ center: [me.lon, me.lat], zoom: z0 + (zt - z0) * k, pitch: p0 + (60 - p0) * k,
+    // turn-by-turn: close 17.5 zoom / 62° pitch so junctions, roundabouts and side streets are easy to read
+    const zt = navOn ? 17.5 : clamp(17.6 - Math.log2(1 + sp / 5), 14.5, 17.8), pt = navOn ? 62 : 60;
+    const z0 = gl.getZoom(), p0 = gl.getPitch(), b0 = gl.getBearing();
+    camPad += (Hc * (navOn ? 0.5 + 0.08 * clamp(sp / 30, 0, 1) : 0.44) - camPad) * k;   // look-ahead grows smoothly with speed
+    gl.jumpTo({ center: [me.lon, me.lat], zoom: z0 + (zt - z0) * k, pitch: p0 + (pt - p0) * k,
                 bearing: h == null ? b0 : lerpDeg(b0, h, k), padding: { top: camPad, bottom: 0, left: 0, right: 0 } });
   }
   function glTick(ts) {
@@ -1536,6 +1565,7 @@
 
   // ---------- tap-to-pin + turn-by-turn navigation ----------
   let dest = null, nav = null, navBusy = false, navT = 0, navStep = 1, navOn = false, preView = null, stops = [], stopArm = false, navRemM = null;
+  let navAlts = [], navOffN = 0, navTrimT = 0;
   const manGlyph = s => s.type === 'arrive' ? '◎' : (s.type === 'roundabout' || s.type === 'rotary') ? '↻'
     : ({ uturn: '↶', 'sharp left': '↙', left: '↰', 'slight left': '↖', straight: '↑', 'slight right': '↗', right: '↱', 'sharp right': '↘' }[s.mod] || '↑');
   const manTxt = s => {
@@ -1549,7 +1579,7 @@
   };
   function setDest(lat, lon, label) {
     dest = { lat, lon, label: String(label || 'PIN').toUpperCase() }; nav = null; navStep = 1; stops = []; stopArm = false; stopUI();
-    vSaid.clear(); vReroute = false;
+    vSaid.clear(); vReroute = false; navAlts = []; rtUI();
     glDest(); glNav(); liveGPS(); route(); navTick();
     status('Destination pinned · ' + dest.label + (last ? ' — routing…' : ' — waiting for GPS fix…'));
   }
@@ -1565,7 +1595,7 @@
     $('stopBtn').textContent = stopArm ? '✕ CANCEL' : '+ STOP' + (stops.length ? ' · ' + stops.length : '');
     $('mapHint').textContent = stopArm ? 'TAP MAP / SEARCH TO ADD STOP' : 'TAP MAP TO PIN DESTINATION';
   }
-  function clearDest() { vSaid.clear(); vReroute = false; navRemM = null; dest = nav = null; stops = []; stopArm = false; stopUI(); glDest(); glNav(); liveGPS(); navTick(); status('Destination cleared.'); }
+  function clearDest() { vSaid.clear(); vReroute = false; navRemM = null; dest = nav = null; navAlts = []; rtUI(); stops = []; stopArm = false; stopUI(); glDest(); glNav(); liveGPS(); navTick(); status('Destination cleared.'); }
   async function route() {
     if (!dest || !last || navBusy) return;
     navBusy = true; navT = Date.now();
@@ -1576,21 +1606,65 @@
       try {
         const ac = new AbortController(), t = setTimeout(() => ac.abort(), 9000);
         const wps = [last, ...stops, dest].map(p => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
-        const r = await fetch(`${base}${wps}?overview=full&geometries=geojson&steps=true`, { signal: ac.signal });
+        const r = await fetch(`${base}${wps}?overview=full&geometries=geojson&steps=true&alternatives=${stops.length ? 'false' : 'true'}`, { signal: ac.signal });
         clearTimeout(t);
-        const j = await r.json(), rt = j && j.code === 'Ok' && j.routes && j.routes[0];
-        if (rt && dest) got = { src: (S.mode === 'run' ? 'OSRM FOOT' : 'OSRM') + (stops.length ? ' · ' + stops.length + ' STOP' + (stops.length > 1 ? 'S' : '') : ''),
-          coords: rt.geometry.coordinates, dist: rt.distance, dur: rt.duration,
-          steps: rt.legs.flatMap((L, li) => L.steps.map(s => ({ lat: s.maneuver.location[1], lon: s.maneuver.location[0], type: s.maneuver.type,
-                                              mod: s.maneuver.modifier || '', exit: s.maneuver.exit, name: s.name || s.ref || '', dist: s.distance,
-                                              via: s.maneuver.type === 'arrive' && li < rt.legs.length - 1 ? li + 1 : 0 }))) };
+        const j = await r.json(), rts = (j && j.code === 'Ok' && j.routes) || [];
+        const src = (S.mode === 'run' ? 'OSRM FOOT' : 'OSRM') + (stops.length ? ' · ' + stops.length + ' STOP' + (stops.length > 1 ? 'S' : '') : '');
+        if (rts.length && dest) {
+          navAlts = rts.slice(0, 3).map(rt => ({ src, ix: 0,
+            coords: rt.geometry.coordinates, dist: rt.distance, dur: rt.duration,
+            steps: rt.legs.flatMap((L, li) => L.steps.map(s => ({ lat: s.maneuver.location[1], lon: s.maneuver.location[0], type: s.maneuver.type,
+                                                mod: s.maneuver.modifier || '', exit: s.maneuver.exit, name: s.name || s.ref || '', dist: s.distance,
+                                                via: s.maneuver.type === 'arrive' && li < rt.legs.length - 1 ? li + 1 : 0 }))) }))
+            .sort((a, b) => a.dur - b.dur);
+          got = navAlts[0];
+        }
       } catch (e) {}
     }
     navBusy = false;
     if (!dest) return;
-    nav = got || { src: 'DIRECT', coords: [], steps: [] }; navStep = 1; navGen++;
-    if (got) say(vReroute ? 'New route found.' : 'Route set. ' + sayDist(got.dist) + ', about ' + Math.max(1, Math.round(got.dur / 60)) + ' minutes.');
-    glNav(); navTick();
+    if (!got) navAlts = [];
+    nav = got || { src: 'DIRECT', coords: [], steps: [] }; navStep = 1; navGen++; navOffN = 0;
+    if (got) say(vReroute ? 'New route found.' : 'Route set. ' + sayDist(got.dist) + ', about ' + Math.max(1, Math.round(got.dur / 60)) + ' minutes.' +
+                 (navAlts.length > 1 ? ' ' + navAlts.length + ' routes available.' : ''));
+    rtUI(); glNav(); navTick();
+  }
+  // ---------- route option pills: ROUTE 1 FASTEST / ROUTE 2 ALT ----------
+  function rtUI() {
+    const el = $('rtOpts'), show = !!dest && navAlts.length > 1 && navAlts.includes(nav);
+    el.classList.toggle('on', show);
+    if (gl && gl.getLayer('route-line')) try { gl.setPaintProperty('route-line', 'line-color', nav && navAlts.indexOf(nav) > 0 ? '#FFC800' : '#00E5FF'); } catch (e) {}
+    if (!show) { el.innerHTML = ''; return; }
+    const f = navAlts[0];
+    el.innerHTML = navAlts.map((a, i) => {
+      const mins = Math.max(1, Math.round(a.dur / 60)), dm = i ? Math.round((a.dur - f.dur) / 60) : 0;
+      const eta = new Date(Date.now() + a.dur * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `<button data-r="${i}" class="${a === nav ? 'sel' : ''}${i ? ' alt' : ''}">ROUTE ${i + 1} · ${i ? 'ALT' + (dm > 0 ? ' +' + dm + ' MIN' : '') : 'FASTEST'}` +
+             `<i>${shortDist(a.dist)} · ${mins} MIN · ${eta}</i></button>`;
+    }).join('');
+  }
+  function rtPick(i) {
+    const a = navAlts[i]; if (!a || a === nav) return;
+    nav = a; nav.ix = 0; navStep = 1; navGen++; navOffN = 0; vSaid.clear(); vReroute = false;
+    say('Route ' + (i + 1) + ' selected. ' + sayDist(a.dist) + ', about ' + Math.max(1, Math.round(a.dur / 60)) + ' minutes.');
+    rtUI(); glNav(); navTick();
+  }
+  $('rtOpts').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) rtPick(+b.dataset.r); });
+  // live progress: project the car onto the route and trim the already-driven part
+  function navTrim() {
+    const me = glide.ok ? glide : last, C = nav && nav.coords;
+    if (!me || !C || C.length < 2) return null;
+    const scan = (i0, i1) => { let bd = Infinity, bi = -1;
+      for (let i = Math.max(1, i0); i < i1; i++) { const d = segDist(me, C[i - 1], C[i]); if (d < bd) { bd = d; bi = i - 1; } }
+      return [bd, bi]; };
+    let [bd, bi] = scan(nav.ix || 0, Math.min(C.length, (nav.ix || 0) + 80));
+    if (bd > 40) [bd, bi] = scan(0, C.length);
+    if (bi < 0 || bd > 40) return null;   // off route: show the whole line until the reroute lands
+    nav.ix = bi;
+    const a = C[bi], b = C[bi + 1], kx = Math.cos(me.lat * rad);
+    const ax = (a[0] - me.lon) * kx, ay = a[1] - me.lat, dx = (b[0] - a[0]) * kx, dy = b[1] - a[1], L = dx * dx + dy * dy;
+    const t = L ? clamp(-(ax * dx + ay * dy) / L, 0, 1) : 0;
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   }
   function navTick() {
     $('navCard').classList.toggle('on', !!dest && !navOn);
@@ -1623,11 +1697,11 @@
       if (S.mode === 'drive' || S.mode === 'offroad') sub += ' · ' + gbp(fuelCost(rem));
       let off = Infinity;
       for (let i = 1; i < nav.coords.length; i++) off = Math.min(off, segDist(last, nav.coords[i - 1], nav.coords[i]));
-      if (off > 60 && last.acc < 40) {
+      if (off > 40 && last.acc < 40 && ++navOffN >= 2) {   // two consecutive fixes > 40 m off = genuinely off route (not GPS jitter)
         sub = 'OFF ROUTE · REROUTING…';
         if (!vReroute) { vReroute = true; say('Off route. Rerouting.', true); }
-        if (Date.now() - navT > 20000) route();
-      } else { if (off < 40) vReroute = false; voiceStep(s, nd); }
+        if (!navBusy && Date.now() - navT > 8000) route();
+      } else { if (off <= 40) { navOffN = 0; vReroute = false; } voiceStep(s, nd); }
       return out(manGlyph(s), 0, manTxt(s), nd, sub, rem, eta);
     }
     glNav();
@@ -1849,27 +1923,56 @@
     const m = s.match(/(\d+(?:\.\d+)?)\s*(mph)?/); if (!m || !(+m[1] > 0)) return null;
     return { v: +m[1], mph: m[2] === 'mph' || /^(gb|uk):/.test(s) };
   }
+  // road-class defaults when maxspeed is untagged (UK in mph; elsewhere standard km/h)
+  const DEF_UK = { motorway: 70, motorway_link: 70, trunk: 60, trunk_link: 60, primary: 60, primary_link: 60, secondary: 60, secondary_link: 60,
+                   tertiary: 60, tertiary_link: 60, unclassified: 60, residential: 30, living_street: 20, service: 20, road: 30 };
+  const DEF_KM = { motorway: 120, motorway_link: 80, trunk: 100, trunk_link: 80, primary: 80, primary_link: 60, secondary: 80, secondary_link: 60,
+                   tertiary: 70, tertiary_link: 50, unclassified: 70, residential: 50, living_street: 20, service: 30, road: 50 };
+  const inUK = p => p.lon > -8.6 && p.lon < 1.8 && p.lat > 49.8 && p.lat < 60.9;
+  function wayLimit(tags, p) {
+    const ms = parseMax(tags.maxspeed); if (ms) return ms;
+    const hw = String(tags.highway || ''), uk = inUK(p);
+    let v = (uk ? DEF_UK : DEF_KM)[hw]; if (!v) return null;
+    if (uk && hw === 'trunk' && tags.oneway === 'yes') v = 70;   // trunk dual carriageway
+    return { v, mph: uk, est: true };
+  }
+  const LIM_KEY = 'gx_slim_ways_v1', LIM_MAX = 500;
+  const limWays = new Map((() => { try { return JSON.parse(localStorage.getItem(LIM_KEY) || '[]') || []; } catch (e) { return []; } })().map(w => [w.id, w]));
+  lim.ways = [...limWays.values()];
+  function limSave() {
+    try {
+      const A = [...limWays.values()].sort((a, b) => b.t - a.t).slice(0, LIM_MAX);   // keep the most recently seen road segments
+      limWays.clear(); A.forEach(w => limWays.set(w.id, w)); lim.ways = A;
+      localStorage.setItem(LIM_KEY, JSON.stringify(A));
+    } catch (e) {}
+  }
   async function limFetch() {
     if (lim.busy || !last || navigator.onLine === false || last.acc > 80) return;
-    const now = Date.now();
-    if (now - lim.tryT < 20000) return;                                              // throttle: max one query / 20 s
-    if (lim.q && metres(lim.q, last) < 220 && now - lim.qT < 180000) return;         // still inside the cached area
+    const now = Date.now(), moving = last.v > 2;
+    if (now - lim.tryT < (moving ? 8000 : 30000)) return;                             // poll every 8 s while moving
+    if (!moving && lim.q && metres(lim.q, last) < 40 && now - lim.qT < 120000) return; // parked: cached area still valid
     lim.busy = true; lim.tryT = now;
     const la = last.lat.toFixed(5), lo = last.lon.toFixed(5);
-    const q = `[out:json][timeout:12];(way(around:350,${la},${lo})["highway"]["maxspeed"];node(around:1500,${la},${lo})["highway"="speed_camera"];);out body geom;`;
+    const camsStale = !lim.cq || metres(lim.cq, last) > 600 || now - lim.cqT > 180000;
+    const q = `[out:json][timeout:10];(way(around:80,${la},${lo})["highway"];` +
+              (camsStale ? `node(around:1500,${la},${lo})["highway"="speed_camera"];` : '') + `);out tags geom;`;
     try {
-      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 14000);
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
       const r = await fetch(OVP[lim.ep % OVP.length], { method: 'POST', body: 'data=' + encodeURIComponent(q),
                             headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
       clearTimeout(t);
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json(), ways = [], cams = [];
+      const j = await r.json(), cams = [], ts = Date.now();
       for (const e of j.elements || []) {
-        if (e.type === 'way' && e.geometry && e.tags) { const ms = parseMax(e.tags.maxspeed); if (ms) ways.push({ ms, g: e.geometry.map(p => [p.lon, p.lat]) }); }
+        if (e.type === 'way' && e.geometry && e.tags) {
+          const g = e.geometry.map(p => [+p.lon.toFixed(6), +p.lat.toFixed(6)]), ms = wayLimit(e.tags, last);
+          if (ms && g.length > 1) limWays.set(e.id, { id: e.id, ms, hw: e.tags.highway, g, t: ts });
+        }
         else if (e.type === 'node' && isFinite(e.lat) && isFinite(e.lon)) cams.push({ id: e.id, lat: e.lat, lon: e.lon, ms: parseMax(e.tags && e.tags.maxspeed) });
       }
-      lim.ways = ways; lim.cams = cams; lim.q = { lat: last.lat, lon: last.lon }; lim.qT = Date.now();
-    } catch (e) { lim.ep++; }   // offline / busy mirror: stay silent, try the other mirror next time
+      if (camsStale) { lim.cams = cams; lim.cq = { lat: last.lat, lon: last.lon }; lim.cqT = ts; }
+      lim.q = { lat: last.lat, lon: last.lon }; lim.qT = ts; limSave();
+    } catch (e) { lim.ep++; }   // offline / busy mirror: cached segments keep the sign alive; try the other mirror next time
     lim.busy = false;
   }
   function limTick() {   // 1 Hz
@@ -1886,9 +1989,10 @@
         const a = Math.abs(wrapPi(course({ lat: w.g[i - 1][1], lon: w.g[i - 1][0] }, { lat: w.g[i][1], lon: w.g[i][0] }) - hd));
         if (Math.min(a, Math.PI - a) > 0.6) d += 15;
       }
+      if (w.ms.est) d += 5;   // a tagged maxspeed beats a road-class estimate at similar distance
       if (d < bd) { bd = d; best = w; }
     }
-    if (best) { lim.cur = best.ms; lim.curT = now; } else if (now - lim.curT > 15000) lim.cur = null;
+    if (best) { lim.cur = best.ms; lim.curT = now; best.t = now; } else if (now - lim.curT > 60000) lim.cur = null;   // hold the last limit through gaps
     let cam = null, cd = 300;
     for (const c of lim.cams) {
       const d = metres(last, c); if (d > cd) continue;
@@ -1905,9 +2009,9 @@
     for (const id of lim.warned) { const c = lim.cams.find(z => z.id === id); if (!c || metres(last, c) > 600) lim.warned.delete(id); }
     const limK = L ? (L.mph ? L.v * 1.609344 : L.v) : null, kmh = last.v * 3.6;
     const over = limK != null && kmh > limK + 1.5 && now - last.t < 6000;
-    if (over && now - lim.overT > 3000) { lim.overT = now; beep(980, 0.12, 0.22); setTimeout(() => beep(760, 0.16, 0.22), 160); buzz(120); }
+    if (over && !L.est && now - lim.overT > 3000) { lim.overT = now; beep(980, 0.12, 0.22); setTimeout(() => beep(760, 0.16, 0.22), 160); buzz(120); }
     $('slimV').textContent = L ? Math.round(L.v) : '--';
-    $('slimC').textContent = cam ? '📷 ' + shortDist(cd) : (L && !L.mph ? 'KM/H' : '');
+    $('slimC').textContent = cam ? '📷 ' + shortDist(cd) : (L ? (L.mph ? 'MPH' : 'KM/H') + (L.est ? ' · EST' : '') : '');
     el.className = 'slim' + (L ? '' : ' off') + (over ? ' over' : '') + (cam ? ' cam' : '');
   }
 
@@ -2353,7 +2457,8 @@
   }, 150);
 
   // ---------- Photon place / company / postcode search ----------
-  let qT = 0, qAbort = null, qList = [];
+  let qT = 0, qAbort = null, qList = [], nomT = 0;
+  const UK_BBOX = '-8.6,49.8,1.8,60.9', UK_PC = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i;
   const qName = p => p.name || [p.housenumber, p.street].filter(Boolean).join(' ') || p.postcode || 'UNNAMED PLACE';
   function qShow(F, q) {
     const el = $('qRes');
@@ -2373,11 +2478,38 @@
   async function qSearch(v) {
     if (qAbort) qAbort.abort();
     qAbort = new AbortController();
-    const c = gl && glOn ? gl.getCenter() : null, b = last || pts[pts.length - 1] || (c ? { lat: c.lat, lon: c.lng } : null);
-    let u = 'https://photon.komoot.io/api/?limit=7&lang=en&q=' + encodeURIComponent(v);
-    if (b) u += '&lat=' + b.lat.toFixed(4) + '&lon=' + b.lon.toFixed(4);
-    try { const j = await (await fetch(u, { signal: qAbort.signal })).json(); if ($('q').value.trim() === v) qShow(j.features || [], v); }
-    catch (e) { if (e.name !== 'AbortError') qShow(null, v); }
+    const sig = qAbort.signal, c = gl && glOn ? gl.getCenter() : null, b = last || pts[pts.length - 1] || (c ? { lat: c.lat, lon: c.lng } : null);
+    let u = 'https://photon.komoot.io/api/?limit=8&lang=en&bbox=' + UK_BBOX + '&q=' + encodeURIComponent(v);
+    if (b) u += '&lat=' + b.lat.toFixed(4) + '&lon=' + b.lon.toFixed(4) + '&location_bias_scale=0.6&zoom=14';
+    let F = [], ok = false;
+    try { const j = await (await fetch(u, { signal: sig })).json(); F = j.features || []; ok = true; }
+    catch (e) { if (e.name === 'AbortError') return; }
+    // UK house number / postcode: fall back to (and merge) Nominatim when Photon is thin or misses it
+    const pc = v.match(UK_PC), hn = v.match(/^\s*(\d+[a-z]?)\b\s+\D/i);
+    const hit = f => { const p = f.properties || {};
+      return (!pc || String(p.postcode || '').replace(/\s/g, '').toUpperCase() === pc[0].replace(/\s/g, '').toUpperCase()) &&
+             (!hn || String(p.housenumber || '').toLowerCase() === hn[1].toLowerCase()); };
+    if (F.length < 2 || ((pc || hn) && !F.some(hit))) {
+      try {
+        const w = nomT + 1100 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w));   // Nominatim policy: ≤ 1 req/s
+        if (sig.aborted) return;
+        nomT = Date.now();
+        const nu = 'https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&limit=6&countrycodes=gb&accept-language=en&viewbox=' +
+                   UK_BBOX + '&q=' + encodeURIComponent(v);
+        const nj = await (await fetch(nu, { signal: sig })).json(); ok = true;
+        const N = (nj.features || []).map(f => { const p = f.properties || {}, a = p.address || {};
+          return { type: 'Feature', geometry: f.geometry, properties: {
+            name: p.name || '', housenumber: a.house_number, street: a.road || a.pedestrian || a.footway, postcode: a.postcode,
+            city: a.city || a.town || a.village || a.hamlet || a.suburb, county: a.county || a.state_district, state: a.state, country: a.country,
+            osm_value: p.type || p.category } }; });
+        // merge: drop Nominatim results that duplicate a Photon result (within 40 m)
+        const dup = n => F.some(f => metres({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] },
+                                            { lat: n.geometry.coordinates[1], lon: n.geometry.coordinates[0] }) < 40);
+        F = F.concat(N.filter(n => n.geometry && Array.isArray(n.geometry.coordinates) && !dup(n)));
+      } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    if (pc || hn) F.sort((a, z) => hit(z) - hit(a));   // exact house number / postcode matches first
+    if ($('q').value.trim() === v) qShow(ok ? F.slice(0, 9) : null, v);
   }
   function peekDest() {
     if (!glOn || navOn || !dest) return;
@@ -2562,13 +2694,19 @@
   }
   async function camStart() {
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 15, max: 20 } } });
+      camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 180 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 15, max: 20 } } });
       camV.srcObject = camStream; await camV.play(); camOn = true;
       $('camBox').classList.add('on'); $('camBtn').classList.add('on'); status('CAM SCAN live — point the rear camera through the windscreen.');
       requestAnimationFrame(camLoop);
     } catch (e) { status('CAM SCAN: camera unavailable (' + (e.name || e) + ').'); }
   }
   $('camBtn').onclick = () => camOn ? camStop() : camStart();
+  function camFit() {   // re-assert 16:9 after rotating the phone; the canvas crop handles whatever the camera delivers
+    if (camOn && camStream) { const tr = camStream.getVideoTracks()[0]; if (tr && tr.applyConstraints) tr.applyConstraints({ aspectRatio: { ideal: 16 / 9 } }).catch(() => {}); }
+    if (gl) try { gl.resize(); } catch (e) {}
+  }
+  window.addEventListener('orientationchange', () => setTimeout(camFit, 300));
+  window.addEventListener('resize', () => { clearTimeout(camFit.t); camFit.t = setTimeout(camFit, 250); });
   // brake / tail-light blobs: column histogram of strong red pixels in the centre band
   function camAnalyse(d) {
     const hy = Math.round(CH * 0.42), cols = new Uint16Array(CW);
@@ -2610,7 +2748,9 @@
     if (!camOn) return;
     requestAnimationFrame(camLoop);
     if (now - camT < 120) return; camT = now;   // ~8 Hz analysis keeps 3D map + recording smooth
-    camX.drawImage(camV, 0, 0, CW, CH);
+    // centre-crop (object-fit: cover) so a portrait camera stream never gets squished into the 16:9 frame
+    const vw = camV.videoWidth || CW, vh = camV.videoHeight || CH, sc = Math.max(CW / vw, CH / vh), sw = CW / sc, sh = CH / sc;
+    camX.drawImage(camV, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, CW, CH);
     const a = camAnalyse(camX.getImageData(0, 0, CW, CH).data), v = last ? last.v || 0 : 0;
     camX.strokeStyle = '#FFC800'; camX.lineWidth = 1; camX.beginPath(); camX.moveTo(a.L, a.ry); camX.lineTo(a.Rr, a.ry); camX.stroke();
     camX.strokeStyle = 'rgba(255,255,255,.3)'; camX.beginPath(); camX.moveTo(0, a.hy); camX.lineTo(CW, a.hy); camX.stroke();
@@ -2642,9 +2782,6 @@
 
   requestAnimationFrame(loop);
 })();
-window.addEventListener('orientationchange', () => {
-  setTimeout(() => { if (window.map && map.resize) map.resize(); }, 250);
-});
 
 </script>
 </body>
