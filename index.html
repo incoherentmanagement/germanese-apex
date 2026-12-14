@@ -285,6 +285,12 @@
   #liveBadge.on { display:inline-flex; }
   #liveBadge.warn { color:#FFC800; border-color:#FFC800; background:rgba(255,200,0,.08); }
   #liveBadge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; box-shadow:0 0 8px currentColor; animation:livePulse 1s ease-in-out infinite; }
+  .chip.streamcam.on { color:#fff !important; background:#FF2A3D !important; border-color:#FF2A3D !important; }
+  #camLiveBadge { display:none; align-items:center; gap:6px; padding:0 10px; min-height:26px; border:1px solid #FF2A3D; color:#fff; background:#FF2A3D;
+                  font:700 10px sans-serif; letter-spacing:.14em; border-radius:999px; white-space:nowrap; }
+  #camLiveBadge.on { display:inline-flex; }
+  #camLiveBadge.wait { background:rgba(255,42,61,.15); color:#FF2A3D; }
+  #camLiveBadge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; animation:livePulse 1s ease-in-out infinite; }
   @keyframes livePulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(.6); } }
   #rv { position:fixed; inset:0; z-index:100000; display:none; flex-direction:column; gap:6px; background:#0C0508; color:var(--tx);
         padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px); }
@@ -453,6 +459,7 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
   <button class="chip" id="kfBtn">KEYFRAMES ⤓</button>
   <button class="chip" id="rvBtn">ROUTE VIEWER</button>
   <button class="chip live2pc" id="liveBtn">LIVE TO PC</button><span id="liveBadge" aria-live="polite"></span>
+  <button class="chip streamcam" id="streamCamBtn">STREAM CAM</button><span id="camLiveBadge" aria-live="polite"></span>
   <button class="chip" data-rig="WINDSCREEN">WINDSCREEN</button><button class="chip" data-rig="BUMPER MIC">BUMPER MIC</button><button class="chip" data-rig="CHASE DRONE">CHASE DRONE</button><button class="chip" data-rig="POV">POV</button>
 </div>
 <div id="camBox"><canvas id="camC" width="320" height="180"></canvas><span id="camTag">CAM SCAN · --</span></div>
@@ -2263,6 +2270,75 @@ const _ADMIN_PASS  = '9482';
     g.classList.toggle('on', liveOn); g.classList.toggle('warn', liveOn && (held || !(mqOk && last)));
     g.textContent = !liveOn ? '' : held ? 'PC LINK • BACKOFF 10s' : !mqOk ? 'PC LINK • RECONNECTING' : !last ? 'PC LINK • NO GPS FIX' : 'PC LINKED • 1/1.5s';
   }
+  // ================= STREAM CAM · video-only PeerJS WebRTC dashcam → explorer_map.py DASHCAM PiP =================
+  // Strictly video: getUserMedia is called with audio:false and any audio track is stopped. The microphone is never requested.
+  // Peer IDs from the CREW LINK room: h = sha256('germanese-cam|' + ROOM)[:24 hex]; phone = gapex-cam-<h>, PC viewer = gapex-pip-<h>.
+  const PEERJS_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+  const CAM_MEDIA = { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15 } }, audio: false };
+  let camOn = false, camStream = null, camPeer = null, camCall = null, camDialTmr = null, camPc = false;
+  async function camIds(room) {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('germanese-cam|' + room)));
+    const x = Array.from(h, b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+    return { me: 'gapex-cam-' + x, pc: 'gapex-pip-' + x };
+  }
+  function camUI() {
+    const b = $('streamCamBtn'), g = $('camLiveBadge'); if (!b || !g) return;
+    b.classList.toggle('on', camOn); b.textContent = camOn ? 'STREAM CAM ■' : 'STREAM CAM';
+    g.classList.toggle('on', camOn); g.classList.toggle('wait', camOn && !camPc);
+    g.textContent = camOn ? 'CAM LIVE • NO MIC' : '';
+    g.title = camOn ? (camPc ? 'Streaming to DASHCAM PiP on the PC' : 'Camera live — waiting for DASHCAM PiP on the PC') : '';
+  }
+  function camAttach(c) {
+    if (camCall && camCall !== c) try { camCall.close(); } catch (e) {}
+    camCall = c;
+    c.on('stream', () => {});                                   // the PC viewer is receive-only; nothing is played here
+    const up = () => { if (camCall === c) { camPc = true; camUI(); status('STREAM CAM · PC viewer connected · video only, no mic'); } };
+    const down = () => { if (camCall === c) { camCall = null; camPc = false; camUI(); } };
+    c.on('close', down); c.on('error', down);
+    const pc = c.peerConnection;
+    if (pc) pc.addEventListener('connectionstatechange', () => {
+      if (pc.connectionState === 'connected') up(); else if (/failed|disconnected|closed/.test(pc.connectionState)) down();
+    }); else up();
+  }
+  async function camStart() {
+    const room = ($('room').value || X.room || '').trim().toUpperCase();
+    if (room.length < 6) {
+      crewOpen = true; $('crewP').classList.add('on'); lastListHtml = ''; crewUI();
+      return status('STREAM CAM needs a CREW LINK room code (6+ characters) — the same one as the PC.');
+    }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.crypto && crypto.subtle))
+      return status('STREAM CAM needs an https:// page with camera access.');
+    try { camStream = await navigator.mediaDevices.getUserMedia(CAM_MEDIA); }
+    catch (e) { camStream = null; return status('STREAM CAM · camera unavailable: ' + (e && e.name || e)); }
+    camStream.getAudioTracks().forEach(t => { t.stop(); camStream.removeTrack(t); });   // never any audio
+    try { if (!window.Peer) await loadJS(PEERJS_SRC); } catch (e) {}
+    if (!window.Peer) { camStop(); return status('STREAM CAM · PeerJS failed to load — needs mobile data.'); }
+    const ids = await camIds(room);
+    camOn = true; camPc = false; camUI();
+    const peer = camPeer = new Peer(ids.me);
+    const dial = () => {
+      if (!camOn || camPeer !== peer || !peer.open || camCall) return;
+      try { camAttach(peer.call(ids.pc, camStream)); } catch (e) {}
+    };
+    peer.on('open', () => { status('STREAM CAM · live in room ' + room + ' · video only, no mic · waiting for DASHCAM PiP'); dial(); });
+    peer.on('call', c => { c.answer(camStream); camAttach(c); });   // viewer may also dial us
+    peer.on('disconnected', () => { if (camPeer === peer && camOn) try { peer.reconnect(); } catch (e) {} });
+    peer.on('error', e => {
+      if (camPeer !== peer) return;
+      if (e.type === 'peer-unavailable') { camCall = null; camPc = false; camUI(); return; }   // PC PiP not open yet — keep dialling
+      if (e.type === 'unavailable-id') { camStop('STREAM CAM · another phone is already streaming in this room.'); return; }
+      status('STREAM CAM · ' + (e.type || e));
+    });
+    clearInterval(camDialTmr); camDialTmr = setInterval(dial, 4000);
+  }
+  function camStop(why) {
+    camOn = false; camPc = false; clearInterval(camDialTmr); camDialTmr = null;
+    const c = camCall, p = camPeer; camCall = camPeer = null;
+    try { if (c) c.close(); } catch (e) {}
+    try { if (p) p.destroy(); } catch (e) {}
+    if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null;
+    camUI(); status(why || 'STREAM CAM stopped. Camera off.');
+  }
   async function beacon(force) {
     if (liveOn || !mq || !mqOk || !last || !crewKey) return;   // the LIVE TO PC stream already carries the beacon
     const now = Date.now(); if (!force && now - beaconT < (last.v > 2 ? 2000 : 4000)) return;
@@ -3267,6 +3343,7 @@ const _ADMIN_PASS  = '9482';
   $('navX').onclick = clearDest;
   $('crewBtn').onclick = () => { crewOpen = !crewOpen; $('crewP').classList.toggle('on', crewOpen); lastListHtml = ''; crewUI(); };
   $('crewGo').onclick = () => mq ? crewDisconnect() : crewConnect();
+  $('streamCamBtn').onclick = () => camOn ? camStop() : camStart();
   $('liveBtn').onclick = async () => {
     if (liveOn) return liveStop();
     if (!mq && $('room').value.trim().length >= 6 && $('callsign').value.trim()) await crewConnect();
