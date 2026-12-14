@@ -291,9 +291,121 @@
   }
 }
 
+/* ===== GERMANESE APEX // IGNITION GATE ===== */
+html.gx-locked, html.gx-locked body { overflow:hidden; }
+#ign { position:fixed; inset:0; z-index:2147483000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+       padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 16px); overflow-y:auto; color:var(--wh);
+       background:radial-gradient(ellipse at 50% 36%, #18202b 0, #07090D 64%), #07090D; transition:opacity .8s ease, filter .8s ease; }
+#ign.chk > * { opacity:0; }
+#ign.out { opacity:0; filter:blur(6px) brightness(1.7); pointer-events:none; }
+.igEm { cursor:pointer; user-select:none; -webkit-user-select:none; text-align:center; }
+.igEm b { display:block; color:var(--gd); letter-spacing:.24em; font-size:21px; transition:text-shadow .4s; }
+.igEm small { color:var(--wh); letter-spacing:.38em; font-size:10px; }
+.igEm::after { content:""; display:block; width:64px; height:3px; background:var(--rd); margin:8px auto 0; }
+#ign.lit .igEm b { text-shadow:0 0 14px rgba(255,200,0,.8); }
+#igSvg { width:min(70vw, 300px); height:auto; filter:drop-shadow(0 16px 30px rgba(0,0,0,.75)); }
+#igLed { transition:opacity .25s, stroke-width .25s; }
+#ign.lit #igLed { opacity:1; stroke-width:3; filter:drop-shadow(0 0 6px #E10600); }
+.igMk { fill:#4d535e; font-size:9px; font-weight:700; letter-spacing:.12em; transition:fill .15s; }
+.igMk.on { fill:var(--gd); }
+#igMk3.on { fill:#ff3b30; }
+.igBox { width:min(92vw, 380px); display:flex; flex-direction:column; gap:10px; }
+.igDev { display:flex; align-items:center; gap:8px; border:1px solid var(--line); background:var(--pan); padding:6px 6px 6px 10px; font-size:10px; letter-spacing:.14em; color:var(--tx); }
+.igDev code { flex:1; color:var(--cy); font:600 14px ui-monospace, Consolas, monospace; letter-spacing:.1em; }
+.igBtn { height:34px; padding:0 12px; border:1px solid var(--gd); background:#1a1500; color:var(--gd); font-weight:700; letter-spacing:.12em; font-size:11px; cursor:pointer; }
+.igBtn:active { transform:translateY(1px); }
+.igBtn.big { width:100%; height:48px; font-size:14px; color:#120d00; border-color:#ffe27a; background:linear-gradient(#ffd640, #c99400); }
+.igBtn.ghost { border-color:var(--line); background:transparent; color:var(--tx); }
+.igBtn[disabled] { opacity:.5; pointer-events:none; }
+.igIn { width:100%; height:48px; background:#05070a; border:1px solid var(--line); color:var(--gd); text-align:center; outline:none;
+        font:600 16px ui-monospace, Consolas, monospace; letter-spacing:.08em; text-transform:uppercase; border-radius:0; }
+.igIn:focus { border-color:var(--gd); }
+#igMsg { min-height:16px; font-size:11px; letter-spacing:.12em; text-align:center; color:var(--tx); }
+#igMsg.bad { color:#ff3b30; } #igMsg.ok { color:var(--gn); }
+.igShake { animation:igSh .42s; }
+@keyframes igSh { 0%,100% { transform:translateX(0); } 20%,60% { transform:translateX(-8px); } 40%,80% { transform:translateX(8px); } }
+#igGen { position:fixed; inset:0; z-index:2147483001; background:rgba(0,0,0,.86); display:none; align-items:center; justify-content:center; padding:16px; }
+#igGen.open { display:flex; }
+.igCard { width:min(94vw, 400px); background:var(--pan); border:1px solid var(--gd); padding:16px; display:flex; flex-direction:column; gap:10px; box-shadow:0 0 40px rgba(255,200,0,.12); }
+.igCard h3 { margin:0; color:var(--gd); letter-spacing:.2em; font-size:14px; }
+.igCard h3 small { display:block; color:var(--mu); font-size:9px; letter-spacing:.24em; margin-top:3px; }
+.igCard label { font-size:10px; letter-spacing:.16em; color:var(--tx); display:flex; align-items:center; gap:8px; }
+.igCard .igIn { height:40px; font-size:14px; }
+.igCard select { height:40px; background:#05070a; border:1px solid var(--line); color:var(--wh); font:inherit; letter-spacing:.08em; padding:0 8px; border-radius:0; }
+.igRow { display:flex; gap:8px; }
+.igRow > * { flex:1; }
+#igKeyOut { min-height:40px; display:flex; align-items:center; justify-content:center; border:1px dashed var(--gd); color:var(--gd); font:700 15px ui-monospace, Consolas, monospace; letter-spacing:.06em; word-break:break-all; text-align:center; }
+#igGenInfo { font-size:10px; letter-spacing:.1em; color:var(--tx); text-align:center; min-height:12px; }
 </style>
 </head>
 <body>
+<div id="ign" class="chk" role="dialog" aria-modal="true" aria-label="Germanese Apex ignition lock">
+  <div class="igEm" id="igEm"><b>GERMANESE APEX</b><small>// IGNITION</small></div>
+  <svg id="igSvg" viewBox="0 0 200 200" aria-hidden="true">
+    <defs>
+      <linearGradient id="igRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9aa1ac"/><stop offset=".5" stop-color="#1c2028"/><stop offset="1" stop-color="#6b727d"/></linearGradient>
+      <radialGradient id="igBz" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#4c535e"/><stop offset=".45" stop-color="#242931"/><stop offset="1" stop-color="#0b0e13"/></radialGradient>
+      <radialGradient id="igFace" cx="42%" cy="32%" r="78%"><stop offset="0" stop-color="#4a515c"/><stop offset=".6" stop-color="#1d2128"/><stop offset="1" stop-color="#0d1014"/></radialGradient>
+      <linearGradient id="igGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b4e00"/><stop offset=".28" stop-color="#ffe27a"/><stop offset=".55" stop-color="#d8a200"/><stop offset="1" stop-color="#5e4400"/></linearGradient>
+      <linearGradient id="igSteel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef1f6"/><stop offset=".5" stop-color="#8c939e"/><stop offset="1" stop-color="#3f454e"/></linearGradient>
+    </defs>
+    <circle cx="100" cy="100" r="97" fill="url(#igRim)"/>
+    <circle cx="100" cy="100" r="92" fill="url(#igBz)"/>
+    <circle id="igLed" cx="100" cy="100" r="87" fill="none" stroke="#E10600" stroke-width="1.5" opacity=".25"/>
+    <g stroke="#6b727d" stroke-width="2" stroke-linecap="round">
+      <line x1="100" y1="37" x2="100" y2="31"/><line x1="131.5" y1="45.4" x2="134.5" y2="40.2"/>
+      <line x1="154.6" y1="68.5" x2="159.8" y2="65.5"/><line x1="163" y1="100" x2="169" y2="100"/>
+    </g>
+    <text id="igMk0" class="igMk" x="100" y="22" text-anchor="middle" dominant-baseline="middle">LOCK</text>
+    <text id="igMk1" class="igMk" x="140" y="32.7" text-anchor="middle" dominant-baseline="middle" transform="rotate(30 140 32.7)">ACC</text>
+    <text id="igMk2" class="igMk" x="167.3" y="61" text-anchor="middle" dominant-baseline="middle" transform="rotate(60 167.3 61)">ON</text>
+    <text id="igMk3" class="igMk" x="178" y="100" text-anchor="middle" dominant-baseline="middle" transform="rotate(90 178 100)">START</text>
+    <circle cx="100" cy="100" r="60" fill="#0a0c10" stroke="url(#igRim)" stroke-width="3"/>
+    <g id="igCyl" transform="translate(100 100)">
+      <circle r="56" fill="url(#igFace)" stroke="#000"/>
+      <circle r="52" fill="none" stroke="#5d6472" stroke-width="2.5" stroke-dasharray="1.5 2.5" opacity=".7"/>
+      <circle r="41" fill="#14181e" stroke="#2c323c"/>
+      <path d="M0 -55 L4.5 -48 L-4.5 -48Z" fill="#FFC800"/>
+      <path d="M-3.5 -28 h7 v9 l3 3 v8 l-3 3 v33 h-7 v-11 l-3 -3 v-8 l3 -3Z" fill="#000" stroke="#3a404a" stroke-width=".8"/>
+    </g>
+    <g id="igKey" transform="translate(100 100) scale(1.9)" opacity="0">
+      <rect x="-13" y="-47" width="26" height="94" rx="13" fill="url(#igGold)" stroke="#3a2a00" stroke-width="1.2"/>
+      <rect x="-9" y="-42" width="18" height="84" rx="9" fill="none" stroke="rgba(255,255,255,.28)"/>
+      <circle cy="-33" r="5" fill="#07090D" stroke="#5a4200"/>
+      <circle r="11" fill="url(#igSteel)" stroke="#2a2f38"/>
+      <circle r="4" fill="#2a2f38"/>
+      <text y="30" text-anchor="middle" font-size="9" font-weight="700" fill="#3a2a00" letter-spacing=".1em">GA</text>
+    </g>
+  </svg>
+  <div class="igBox">
+    <div class="igDev"><span>DEVICE ID</span><code id="igDevId">GM-····-····</code><button class="igBtn" id="igCopyId">COPY ID</button></div>
+    <input id="igKeyIn" class="igIn" placeholder="GA-XXXX-XXXX-XXXX-XXXX" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    <button class="igBtn big" id="igGo">INSERT &amp; TURN KEY</button>
+    <div id="igMsg">TEXT YOUR DEVICE ID TO GET AN IGNITION KEY</div>
+  </div>
+  <div id="igGen" role="dialog" aria-modal="true" aria-label="Crew key generator">
+    <div class="igCard">
+      <h3>CREW KEY GENERATOR<small>GERMANESE APEX // SELLER ACCESS</small></h3>
+      <div id="igAuthBox" class="igRow">
+        <input id="igPass" class="igIn" type="password" placeholder="MASTER PASSCODE" autocomplete="off">
+        <button class="igBtn" id="igAuth" style="flex:0 0 auto;height:40px">UNLOCK</button>
+      </div>
+      <div id="igGenBody" style="display:none;flex-direction:column;gap:10px">
+        <input id="igTgt" class="igIn" placeholder="GM-XXXX-XXXX" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <label><input type="checkbox" id="igAny"> ANY DEVICE (CREW MASTER KEY)</label>
+        <select id="igDur">
+          <option value="0">PERMANENT</option><option value="1">1 DAY</option><option value="7">7 DAYS</option>
+          <option value="30">30 DAYS</option><option value="90">90 DAYS</option><option value="365">365 DAYS</option>
+        </select>
+        <button class="igBtn big" id="igMake">GENERATE KEY</button>
+        <div id="igKeyOut">—</div>
+        <div id="igGenInfo"></div>
+        <button class="igBtn" id="igCopyKey">COPY KEY</button>
+      </div>
+      <button class="igBtn ghost" id="igClose">CLOSE</button>
+    </div>
+  </div>
+</div>
 <header>
   <div class="brand">GERMANESE APEX // MOBILE<small>TACTICAL TELEMETRY RECORDER</small></div>
   <div class="badge">@THEGERMANESECPT</div>
@@ -529,6 +641,182 @@
   <b id="sosT">IMPACT DETECTED // SENDING SOS</b><span id="sosN">10</span><em id="sosS"></em>
   <div class="sosb"><button id="sosA">✕ CANCEL — I'M OK</button><button id="sosB" class="alt">✕ DISMISS</button><a id="sosCall" class="alt" href="tel:999">☎ CALL 999</a></div>
 </div>
+
+<script>
+/* ===== GERMANESE APEX // IGNITION GATE — CHANGE BOTH CONSTANTS BEFORE PUBLISHING ===== */
+const _MOBILE_SALT = 'GERMANESE-CREW-SALT-9482-KENT';
+const _ADMIN_PASS  = '9482';
+(() => {
+  'use strict';
+  const A = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', DK = 'gx_device_id_v1', UK = 'gx_unlocked_v1';
+  const EPOCH = Date.UTC(2024, 0, 1), DAY = 864e5;
+  const g = id => document.getElementById(id), ov = g('ign'), root = document.documentElement;
+  root.classList.add('gx-locked');
+  const today = () => Math.floor((Date.now() - EPOCH) / DAY);
+  const dstr = d => new Date(EPOCH + d * DAY).toISOString().slice(0, 10);
+  const rnd = n => { const b = new Uint8Array(n); crypto.getRandomValues(b); return Array.from(b, x => A[x & 31]).join(''); };
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
+
+  // ---- device id ----
+  let dev = ls(DK);
+  if (!/^GM-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(dev || '')) { dev = 'GM-' + rnd(4) + '-' + rnd(4); ls(DK, dev); }
+  g('igDevId').textContent = dev;
+
+  // ---- key crypto: GA-[T][EXP3][SIG12]  T = D (device) | M (crew master, any device); EXP = day index, 0 = permanent ----
+  const enc = (n, len) => { let s = ''; for (let i = 0; i < len; i++) { s = A[n & 31] + s; n >>>= 5; } return s; };
+  const dec = s => [...s].reduce((n, c) => n * 32 + A.indexOf(c), 0);
+  const te = new TextEncoder();
+  let hk = null;
+  const sig = async (t, e, target) => {
+    if (!(window.crypto && crypto.subtle)) throw new Error('nosubtle');
+    hk = hk || await crypto.subtle.importKey('raw', te.encode(_MOBILE_SALT), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const b = new Uint8Array(await crypto.subtle.sign('HMAC', hk, te.encode('GA1|' + t + '|' + e + '|' + target)));
+    let s = ''; for (let i = 0; i < 12; i++) s += A[b[i] & 31]; return s;
+  };
+  const clean = v => { let s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (s.startsWith('GA')) s = s.slice(2); return s.slice(0, 16); };
+  const fmt = c => c ? 'GA-' + c.match(/.{1,4}/g).join('-') : '';
+  async function makeKey(target, days) {
+    const t = target === 'ANY' ? 'M' : 'D', e = enc(days > 0 ? today() + days : 0, 3);
+    return fmt(t + e + await sig(t, e, target));
+  }
+  async function verify(key) {
+    const c = clean(key);
+    if (c.length !== 16 || [...c].some(ch => A.indexOf(ch) < 0)) return null;
+    const t = c[0], e = c.slice(1, 4);
+    if (t !== 'D' && t !== 'M') return null;
+    if (await sig(t, e, t === 'M' ? 'ANY' : dev) !== c.slice(4)) return null;
+    const exp = dec(e);
+    return { t, exp, key: fmt(c), expired: !!exp && today() > exp };
+  }
+  const desc = r => (r.t === 'M' ? 'CREW MASTER KEY' : 'DEVICE KEY') + ' · ' + (r.exp ? 'VALID TO ' + dstr(r.exp) : 'PERMANENT');
+
+  // ---- ui helpers ----
+  const msgEl = g('igMsg'), inp = g('igKeyIn'), go = g('igGo');
+  const msg = (t, cls) => { msgEl.textContent = t; msgEl.className = cls || ''; };
+  const shake = el => { el.classList.remove('igShake'); void el.offsetWidth; el.classList.add('igShake'); };
+  async function copy(text, btn) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta);
+      ta.select(); try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove();
+    }
+    const o = btn.textContent; btn.textContent = ok ? 'COPIED ✓' : 'COPY FAILED'; setTimeout(() => { btn.textContent = o; }, 1400);
+  }
+  g('igCopyId').onclick = () => copy(dev, g('igCopyId'));
+  inp.addEventListener('input', () => { inp.value = fmt(clean(inp.value)); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+
+  // ---- audio ----
+  let ac = null;
+  const audio = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; };
+  function click(vol, f) {
+    const a = audio(); if (!a) return;
+    const n = a.sampleRate * 0.045 | 0, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+    const s = a.createBufferSource(), bp = a.createBiquadFilter(), gn = a.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 2.5; gn.gain.value = vol;
+    s.buffer = buf; s.connect(bp).connect(gn).connect(a.destination); s.start();
+  }
+  function hum() {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime, lp = a.createBiquadFilter(), gn = a.createGain();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(280, t); lp.frequency.linearRampToValueAtTime(950, t + 0.8); lp.frequency.linearRampToValueAtTime(380, t + 2.4);
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(0.32, t + 0.15); gn.gain.setValueAtTime(0.32, t + 1.6); gn.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    lp.connect(gn).connect(a.destination);
+    [['sawtooth', 38, 92, 62], ['square', 19, 46, 31]].forEach(([type, f0, f1, f2]) => {
+      const o = a.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 0.9); o.frequency.exponentialRampToValueAtTime(f2, t + 2.2);
+      o.connect(lp); o.start(t); o.stop(t + 2.7);
+    });
+  }
+  function buzz() {
+    const a = audio(); if (!a) return;
+    const o = a.createOscillator(), gn = a.createGain(), t = a.currentTime;
+    o.type = 'square'; o.frequency.value = 110; gn.gain.setValueAtTime(0.18, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(gn).connect(a.destination); o.start(t); o.stop(t + 0.32);
+  }
+
+  // ---- key animation ----
+  const keyG = g('igKey'), cyl = g('igCyl'), mks = [0, 1, 2, 3].map(i => g('igMk' + i));
+  const setT = (th, s, o) => {
+    keyG.setAttribute('transform', 'translate(100 100) rotate(' + th + ') scale(' + s + ')'); keyG.setAttribute('opacity', o);
+    cyl.setAttribute('transform', 'translate(100 100) rotate(' + th + ')');
+  };
+  const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const tween = (ms, fn) => new Promise(r => { const t0 = performance.now(); const f = now => { const p = Math.min(1, (now - t0) / ms); fn(p); p < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let busy = false;
+
+  function openApp(animate) {
+    root.classList.remove('gx-locked');
+    if (!animate) { ov.remove(); return; }
+    ov.classList.add('out'); setTimeout(() => ov.remove(), 850);
+  }
+  async function ignite(r) {
+    busy = true; go.disabled = true; inp.disabled = true;
+    await tween(650, p => { const e = 1 - Math.pow(1 - p, 3); setT(0, 1.9 - 0.9 * e, Math.min(1, p * 1.6).toFixed(3)); });
+    click(0.8, 1400); mks[0].classList.add('on'); await wait(240);
+    let stage = 0;
+    await tween(1500, p => {
+      const th = 90 * ease(p); setT(th, 1, 1);
+      const st = Math.min(3, Math.floor((th + 0.5) / 30));
+      while (stage < st) { stage++; mks[stage].classList.add('on'); click(0.6, 2600 - stage * 350); if (stage === 3) { hum(); ov.classList.add('lit'); } }
+    });
+    await wait(380);
+    await tween(280, p => setT(90 - 30 * p, 1, 1));   // spring back START → ON
+    mks[3].classList.remove('on'); click(0.4, 1800);
+    ls(UK, r.key);
+    msg('IGNITION ON · ' + desc(r), 'ok');
+    await wait(800); openApp(true);
+  }
+  go.onclick = async () => {
+    if (busy) return; audio();
+    let r = null;
+    try { r = await verify(inp.value); } catch (e) { buzz(); return msg('WEB CRYPTO UNAVAILABLE — OPEN OVER HTTPS', 'bad'); }
+    if (!r || r.expired) { buzz(); shake(inp); return msg(r ? 'KEY EXPIRED ON ' + dstr(r.exp) : 'INVALID KEY FOR THIS DEVICE', 'bad'); }
+    msg('KEY ACCEPTED · ' + desc(r), 'ok'); ignite(r);
+  };
+
+  // ---- hidden crew keygen: 5 taps on emblem ----
+  const gen = g('igGen');
+  let taps = 0, tapT = 0;
+  g('igEm').onclick = () => {
+    const n = Date.now(); taps = n - tapT < 1500 ? taps + 1 : 1; tapT = n;
+    if (taps >= 5) { taps = 0; gen.classList.add('open'); g('igPass').value = ''; g('igPass').focus(); }
+  };
+  g('igClose').onclick = () => { gen.classList.remove('open'); g('igGenBody').style.display = 'none'; g('igAuthBox').style.display = ''; };
+  g('igAuth').onclick = () => {
+    if (g('igPass').value !== _ADMIN_PASS) { buzz(); shake(g('igPass')); return; }
+    g('igAuthBox').style.display = 'none'; g('igGenBody').style.display = 'flex'; g('igTgt').value = dev;
+  };
+  g('igPass').addEventListener('keydown', e => { if (e.key === 'Enter') g('igAuth').click(); });
+  g('igAny').onchange = () => { g('igTgt').disabled = g('igAny').checked; };
+  g('igTgt').addEventListener('input', () => {
+    let s = g('igTgt').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (s.startsWith('GM')) s = s.slice(2); s = s.slice(0, 8);
+    g('igTgt').value = s ? 'GM-' + s.match(/.{1,4}/g).join('-') : '';
+  });
+  g('igMake').onclick = async () => {
+    const any = g('igAny').checked, tgt = g('igTgt').value.trim().toUpperCase(), days = +g('igDur').value;
+    if (!any && !/^GM-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(tgt)) { buzz(); shake(g('igTgt')); g('igGenInfo').textContent = 'ENTER A FULL DEVICE ID (GM-XXXX-XXXX)'; return; }
+    try {
+      const k = await makeKey(any ? 'ANY' : tgt, days);
+      g('igKeyOut').textContent = k;
+      g('igGenInfo').textContent = (any ? 'ANY DEVICE' : tgt) + ' · ' + (days ? days + ' DAY(S) · VALID TO ' + dstr(today() + days) : 'PERMANENT');
+    } catch (e) { g('igGenInfo').textContent = 'WEB CRYPTO UNAVAILABLE — OPEN OVER HTTPS'; }
+  };
+  g('igCopyKey').onclick = () => { const k = g('igKeyOut').textContent; if (k.startsWith('GA-')) copy(k, g('igCopyKey')); };
+
+  // ---- startup: honour a stored, still-valid key ----
+  (async () => {
+    let r = null;
+    try { const k = ls(UK); if (k) r = await verify(k); } catch (e) {}
+    if (r && !r.expired) return openApp(false);
+    if (r && r.expired) msg('STORED KEY EXPIRED ON ' + dstr(r.exp) + ' — ENTER A NEW KEY', 'bad');
+    else if (!(window.crypto && crypto.subtle)) msg('WEB CRYPTO UNAVAILABLE — OPEN OVER HTTPS', 'bad');
+    ov.classList.remove('chk');
+  })();
+})();
+</script>
 
 <script>
 (() => {
