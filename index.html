@@ -303,6 +303,13 @@
   #rvImp, #rvGhostL { position:relative; display:inline-flex; align-items:center; cursor:pointer; overflow:hidden; }
   #rvFile, #rvGhost { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
   #rvGhostL.on { color:#000 !important; background:#FF5BD6 !important; border-color:#FF5BD6 !important; }
+  #rvCoach { font-size:11px; line-height:1.45; max-height:16vh; overflow:auto; color:#c9ced6; }
+  #rvCoach div[data-i] { cursor:pointer; padding:2px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+  #rvCoach .up { color:#FF5252; } #rvCoach .dn { color:#00E676; }
+  #cacheRow, #segBox { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:11px; font-weight:700; letter-spacing:.05em; color:var(--mu); flex-wrap:wrap; }
+  #cacheBar { flex:1; min-width:120px; height:8px; accent-color:#00E5FF; }
+  #segTime { color:#2BFF88; font-size:18px; font-variant-numeric:tabular-nums; }
+  #strmV { position:fixed; left:0; bottom:0; width:2px; height:2px; opacity:.01; pointer-events:none; z-index:-1; }
   .rvWrap { position:relative; flex:1; min-height:200px; border:1px solid rgba(225,6,40,.45); overflow:hidden; background:#0C0508; box-shadow:inset 0 0 40px rgba(225,6,40,.12); }
   .rvPlay.on { color:#000 !important; background:#2BFF88 !important; border-color:#2BFF88 !important; }
   #rvDelta { margin-left:auto; font:700 13px ui-monospace, Consolas, monospace; color:var(--tx); font-variant-numeric:tabular-nums; letter-spacing:.04em; }
@@ -375,6 +382,180 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
 #igKeyOut { min-height:40px; display:flex; align-items:center; justify-content:center; border:1px dashed var(--gd); color:var(--gd); font:700 15px ui-monospace, Consolas, monospace; letter-spacing:.06em; word-break:break-all; text-align:center; }
 #igGenInfo { font-size:10px; letter-spacing:.1em; color:var(--tx); text-align:center; min-height:12px; }
 </style>
+<style id="gxUx">
+/* ===== UX LAYER: THEMES (html[data-theme]) + LAYOUTS (html[data-layout]) — overrides only, base styles above stay intact ===== */
+html { --glass:rgba(16,14,20,.58); --glass2:rgba(14,12,18,.86); --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.13);
+       --shadow:0 10px 30px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.05); --r:12px; --cvf:none; --blur:blur(14px) saturate(140%);
+       --tint:color-mix(in srgb, var(--gd) 13%, transparent); --tintR:color-mix(in srgb, var(--rd) 18%, transparent);
+       --tintG:color-mix(in srgb, var(--gn) 10%, transparent); --tintC:color-mix(in srgb, var(--cy) 10%, transparent); }
+html[data-theme="crimson"] { --bg:#0B0709; --pan:#151014; --pan2:#1C151A; --line:#2B2027; --gd:#F0BE4E; --rd:#E3203A; --cy:#67D3E3; --gn:#3EE29A;
+       --wh:#F7F2EF; --tx:#BBB0B3; --mu:#6F6469; --glass:rgba(26,15,20,.56); --glass2:rgba(18,10,14,.88); }
+html[data-theme="oled"] { --bg:#000000; --pan:#030608; --pan2:#071014; --line:#0F1D24; --gd:#3FE9FF; --rd:#FF3D6E; --cy:#BDF6FF; --gn:#5CFFC8;
+       --wh:#EAFBFF; --tx:#8FB3BD; --mu:#456069; --glass:rgba(4,12,16,.55); --glass2:rgba(0,4,6,.9); --hair:rgba(120,230,255,.08); --hair2:rgba(120,230,255,.16);
+       --shadow:0 0 0 1px rgba(63,233,255,.04), inset 0 1px 0 rgba(255,255,255,.04); --cvf:hue-rotate(150deg) saturate(.85); }
+html[data-theme="amber"] { --bg:#101318; --pan:#181C22; --pan2:#1F242B; --line:#2C323B; --gd:#FF9A1F; --rd:#FF4422; --cy:#FFC266; --gn:#9BE15D;
+       --wh:#F4F1EC; --tx:#B3AEA6; --mu:#6C6E73; --glass:rgba(30,34,41,.6); --glass2:rgba(18,21,26,.9); --cvf:hue-rotate(-14deg) saturate(1.15); }
+html[data-theme="emerald"] { --bg:#030A06; --pan:#07120C; --pan2:#0B1A11; --line:#14281B; --gd:#4BFF9A; --rd:#FFB547; --cy:#9BFFC9; --gn:#4BFF9A;
+       --wh:#DAFFE9; --tx:#8DB79F; --mu:#4C6A58; --glass:rgba(6,20,12,.58); --glass2:rgba(2,10,6,.9); --hair:rgba(75,255,154,.08); --hair2:rgba(75,255,154,.16);
+       --cvf:hue-rotate(95deg) saturate(.9) brightness(.95); }
+html[data-theme="frost"] { --bg:#E4E8EE; --pan:#F7F8FA; --pan2:#EEF1F5; --line:#C7CED8; --gd:#1C2430; --rd:#D0102B; --cy:#0A6FB8; --gn:#0E8F52;
+       --wh:#10151C; --tx:#3B4350; --mu:#6A7380; --glass:rgba(255,255,255,.66); --glass2:rgba(250,251,253,.94); --hair:rgba(16,21,28,.1); --hair2:rgba(16,21,28,.18);
+       --shadow:0 8px 24px rgba(30,40,60,.12), inset 0 1px 0 rgba(255,255,255,.8); --tint:rgba(28,36,48,.07); }
+html[data-theme="frost"] .hero b { text-shadow:none; }
+html[data-theme="frost"] .hud, html[data-theme="frost"] #camTag { color:#FFC800; }
+html[data-theme="frost"] .maplibregl-ctrl-attrib { background:rgba(255,255,255,.8) !important; }
+
+/* ---- base surface, typography & digits ---- */
+html, body { background-color:var(--bg); transition:background-color .35s; }
+body { display:flex; flex-direction:column; gap:0; letter-spacing:.01em;
+       background-image:radial-gradient(1100px 520px at 50% -12%, color-mix(in srgb, var(--gd) 10%, transparent), transparent 62%),
+                        radial-gradient(900px 520px at 110% 112%, color-mix(in srgb, var(--rd) 9%, transparent), transparent 60%) !important;
+       background-size:auto !important; background-attachment:fixed; padding-left:14px; padding-right:14px; }
+body > * { min-width:0; max-width:100%; }
+b, input, #big, .cell b, #nbDist, #navFoot b, #segTime, #rvRead, #rvDelta, #sosN, #tCost, #tFuel, #obdTag, .hud, #rvHud {
+       font-variant-numeric:tabular-nums lining-nums; font-feature-settings:"tnum" 1, "lnum" 1; }
+header { border-bottom:1px solid var(--hair2); padding-bottom:10px; }
+header::after { height:2px; border-radius:2px; background:linear-gradient(90deg, var(--rd), var(--gd)); width:72px; }
+.brand { letter-spacing:.12em; }
+.badge { border-radius:999px; border-color:var(--hair2); background:var(--glass); padding:4px 9px; }
+
+/* ---- glass panels ---- */
+.cell, .fuelbar label, .navcard, #crewP, .mapwrap, #qRes, .search input, .bar input, #status, .igDummy,
+canvas#gball, canvas#bump, canvas#hor, canvas#arrow, canvas#spark, canvas#incl, canvas#mobc, canvas#anc, canvas#finder, #camBox, #rtOpts button, #crewList button {
+       background:var(--glass); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
+       border:1px solid var(--hair) !important; border-radius:var(--r); box-shadow:var(--shadow); }
+.mapwrap, #camBox, canvas { overflow:hidden; }
+.cell { clip-path:none; padding:9px 11px 8px; border-left:1px solid var(--hair) !important; position:relative; }
+.cell::before { content:""; position:absolute; left:0; top:10px; bottom:10px; width:2px; border-radius:2px; background:color-mix(in srgb, var(--gd) 55%, transparent); }
+.cell.hot::before { background:var(--rd); }
+.cell i { font-size:9px; letter-spacing:.16em; color:var(--mu); margin-bottom:2px; }
+.cell b { font-size:18px; color:var(--wh); }
+.grid { gap:8px; }
+.row { gap:8px; margin-top:8px; }
+#status { border-left:2px solid var(--rd) !important; padding:8px 10px; border-radius:10px; }
+.meta { color:var(--mu); line-height:1.6; }
+canvas#gball, canvas#bump, canvas#hor, canvas#arrow, canvas#spark, canvas#incl, canvas#mobc, canvas#anc, canvas#finder, #map, #rvC { filter:var(--cvf); }
+
+/* ---- controls: chips, segments, tools ---- */
+.chip { border-radius:10px; border:1px solid var(--hair2); background:var(--glass); color:var(--tx); transition:background .18s, color .18s, border-color .18s, transform .08s;
+        -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); }
+.chip:active, .tool:active, .btns button:active, #rec:active { transform:scale(.97); }
+.chip.on { background:var(--tint); border-color:color-mix(in srgb, var(--gd) 70%, transparent); color:var(--gd); }
+.chip.red { color:var(--rd); border-color:color-mix(in srgb, var(--rd) 45%, transparent); }
+.seg { border-radius:10px; overflow:hidden; border:1px solid var(--hair2); flex:none; }
+.seg .chip { border:none; border-radius:0; }
+.seg .chip + .chip { border-left:1px solid var(--hair); }
+.presets { border-radius:10px; overflow:hidden; gap:0; }
+.presets .chip { border-radius:0; } .presets .chip:first-child { border-radius:10px 0 0 10px; }
+.presets #navBtn { border-radius:10px; background:var(--tintG); }
+.fav { border-radius:10px; background:var(--tint); overflow:hidden; }
+.modes { border:1px solid var(--hair2); border-radius:14px; overflow:hidden; background:var(--glass); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--shadow); }
+.modes button + button { border-left:1px solid var(--hair); }
+.modes button.on { background:var(--gd); color:var(--bg); }
+.tool { border-radius:12px; background:var(--glass); }
+.tool.big { background:var(--tint); } .tool.big.on, .tool.mob { background:var(--tintR); }
+.tool.mob.on { background:color-mix(in srgb, var(--rd) 40%, transparent); }
+.btns { gap:8px; } .btns button { border-radius:12px; background:var(--glass); }
+#resume { border-radius:12px; background:var(--tintG); }
+#crewP { background:var(--tintG); }
+.search input { height:44px; border-left:3px solid var(--cy) !important; color:var(--wh); }
+#qRes { background:var(--glass2); top:46px; border-radius:12px; }
+#nbSave, #nbVoice, #navExit { border-radius:10px; }
+#nbSave { background:var(--tint); } #navExit { background:var(--tintR); }
+.navcard .ng { border-radius:10px; border-color:var(--hair2); }
+#navBan, #navFoot { background:var(--glass2); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); }
+#nbG { border-radius:14px; clip-path:none; }
+.mapwrap { background:var(--pan); }
+#rv, .rvWrap { background:var(--bg); }
+.fuelbar label { height:38px; }
+.fuelbar input { color:var(--gd); }
+
+/* ---- quick-action dock (REC) ---- */
+#rec { position:sticky; bottom:calc(env(safe-area-inset-bottom) + 8px); z-index:60; height:60px; font-size:19px; border-radius:16px; clip-path:none;
+       background:color-mix(in srgb, var(--gd) 16%, var(--glass2)); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
+       box-shadow:0 12px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); border-width:1.5px; }
+#rec.on { background:color-mix(in srgb, var(--rd) 30%, var(--glass2)); }
+
+/* ---- settings bar + tool drawers ---- */
+.uxBar { display:flex; gap:8px; margin:10px 0 0; align-items:stretch; }
+.uxSel { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; height:40px; padding:0 26px 0 10px;
+         border:1px solid var(--hair2); border-radius:12px; background:var(--glass); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); }
+.uxSel span { font-size:8px; letter-spacing:.2em; color:var(--mu); font-weight:700; }
+.uxSel select { appearance:none; -webkit-appearance:none; background:none; border:none; outline:none; color:var(--gd); font:700 11px/1.2 inherit;
+                letter-spacing:.08em; padding:0; width:100%; text-overflow:ellipsis; }
+.uxSel select option { background:var(--pan); color:var(--wh); }
+.uxSel::after { content:"▾"; position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--mu); font-size:11px; pointer-events:none; }
+#uxTools { height:40px; flex:none; }
+.rig { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:6px 0; gap:6px; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; }
+.rig::-webkit-scrollbar, .maptools::-webkit-scrollbar { display:none; }
+.rig > * { flex:none; scroll-snap-align:start; }
+html:not(.gx-tools) .rig > .chip:not(.on) { display:none; }
+html:not(.gx-tools) .rig:not(:has(.chip.on, #liveBadge.on, #camLiveBadge.on)) { display:none; }
+.maptools { overflow-x:auto; scrollbar-width:none; flex-wrap:nowrap; padding-bottom:2px; }
+.maptools > * { flex:none; }
+.maptools i { min-width:120px; }
+
+/* ---- OBD bars (fill driven by --p) ---- */
+.cell.uxBarCell::after { content:""; position:absolute; left:11px; right:11px; bottom:5px; height:3px; border-radius:3px;
+        background:linear-gradient(90deg, var(--gn), var(--gd) 70%, var(--rd)); clip-path:inset(0 calc(100% - var(--p, 0%)) 0 0 round 3px);
+        opacity:.85; transition:clip-path .25s; }
+.cell.uxBarCell { padding-bottom:12px; }
+
+/* ---- speed arc (TRACK layout) ---- */
+#uxArc { display:none; }
+#uxArc path { fill:none; stroke-linecap:round; }
+#uxArc .bk { stroke:var(--hair2); stroke-width:9; }
+#uxArc .fg { stroke:var(--gd); stroke-width:9; transition:stroke-dasharray .12s linear, stroke .2s; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--gd) 60%, transparent)); }
+#uxArc .fg.red { stroke:var(--rd); }
+#uxArc text { fill:var(--mu); font:700 7px sans-serif; letter-spacing:.2em; }
+
+/* ===== LAYOUT: COCKPIT PRO (balanced) ===== */
+html[data-layout="cockpit"] .hero b#big { font-size:72px; }
+html[data-layout="cockpit"] .mapwrap { aspect-ratio:auto; height:50vh; }
+html[data-layout="cockpit"] .mapwrap #map { height:100% !important; min-height:0 !important; object-fit:cover; }
+
+/* ===== LAYOUT: NAV FOCUS (map-first, floating pills) ===== */
+html[data-layout="nav"] body > * { order:3; }
+html[data-layout="nav"] body > :is(header, .uxBar, .bar, .rig, #camBox, .modes) { order:0; }
+html[data-layout="nav"] body > :is(.maphead, .search, .presets, .mapwrap, .maptools, #cacheRow, #rtOpts, #spark) { order:1; }
+html[data-layout="nav"] body > #rec { order:2; }
+html[data-layout="nav"] .mapwrap { aspect-ratio:auto; height:75vh; border-radius:16px; }
+html[data-layout="nav"] .mapwrap #map { height:100% !important; min-height:0 !important; object-fit:cover; }
+html[data-layout="nav"] .maphead { margin-top:6px; }
+html[data-layout="nav"] .hero { position:fixed; left:12px; bottom:calc(env(safe-area-inset-bottom) + 80px); z-index:70; margin:0; display:flex; align-items:center; gap:8px;
+        padding:6px 14px 6px 8px; border-radius:18px; background:var(--glass2); border:1px solid var(--hair2); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--shadow); }
+html[data-layout="nav"] .hero b#big { font-size:40px; text-shadow:none; }
+html[data-layout="nav"] .hero span { display:inline; font-size:10px; letter-spacing:.16em; }
+html[data-layout="nav"] .hero em { display:none; }
+html[data-layout="nav"] .hero .slim { position:relative; left:auto; top:auto; width:46px; height:46px; border-width:5px; }
+html[data-layout="nav"] .hero .slim b { font-size:18px; }
+html[data-layout="nav"] .hero .slim i { display:none; }
+html[data-layout="nav"] .navcard.on { position:fixed; left:12px; right:12px; top:calc(env(safe-area-inset-top) + 8px); z-index:70; margin:0;
+        background:var(--glass2); border:1px solid color-mix(in srgb, var(--cy) 50%, transparent) !important; border-radius:16px; }
+html[data-layout="nav"] #segBox { position:fixed; right:12px; bottom:calc(env(safe-area-inset-bottom) + 80px); z-index:70; margin:0; padding:8px 12px; border-radius:16px;
+        background:var(--glass2); border:1px solid var(--hair2); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); max-width:48vw; }
+html[data-layout="nav"] body { padding-bottom:calc(env(safe-area-inset-bottom) + 90px); }
+html[data-layout="nav"] body.navmode :is(.hero, .navcard, #segBox) { display:none !important; }
+html[data-layout="nav"] body.navmode .slim { display:grid !important; }
+
+/* ===== LAYOUT: TRACK TELEMETRY (gauge-first) ===== */
+html[data-layout="track"] .hero { min-height:min(64vw, 300px); display:flex; flex-direction:column; align-items:center; justify-content:center; margin:6px 0 10px; }
+html[data-layout="track"] #uxArc { display:block; position:absolute; left:50%; top:0; transform:translateX(-50%); width:min(94vw, 420px); height:auto; pointer-events:none; }
+html[data-layout="track"] .hero b#big { font-size:min(30vw, 132px); position:relative; margin-top:18px; }
+html[data-layout="track"] .hero span { position:relative; }
+html[data-layout="track"] #p-drive .row { flex-direction:row; }
+html[data-layout="track"] #gball { width:46vw; height:46vw; max-width:240px; max-height:240px; }
+html[data-layout="track"] #bump { height:auto; align-self:stretch; }
+html[data-layout="track"] .cell b { font-size:20px; }
+html[data-layout="track"] .mapwrap { aspect-ratio:auto; height:30vh; border-radius:16px; }
+html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !important; object-fit:cover; }
+@media (prefers-reduced-motion: reduce) { #uxArc .fg, .chip, .cell.uxBarCell::after { transition:none; } }
+</style>
+<script>
+/* apply saved theme/layout before first paint (no flash) */
+(function () { try { const d = document.documentElement, t = localStorage.getItem('gx_theme') || 'crimson', l = localStorage.getItem('gx_layout') || 'cockpit';
+  d.dataset.theme = t; d.dataset.layout = l; } catch (e) {} })();
+</script>
 </head>
 <body>
 <div id="ign" class="chk" role="dialog" aria-modal="true" aria-label="Germanese Apex ignition lock">
@@ -449,6 +630,14 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
   <button class="chip on" id="hdrVoice" style="margin-left:auto;margin-right:8px">VOICE: ON</button>
   <div class="badge">@THEGERMANESECPT</div>
 </header>
+<div class="uxBar" id="uxBar">
+  <label class="uxSel"><span>THEME</span><select id="uxTheme" aria-label="Colour theme">
+    <option value="crimson">MIDNIGHT CRIMSON</option><option value="oled">STEALTH OLED CARBON</option><option value="amber">GT3 AMBER MOTORSPORT</option>
+    <option value="emerald">EMERALD NIGHT-VISION</option><option value="frost">DAYLIGHT FROST</option></select></label>
+  <label class="uxSel"><span>LAYOUT</span><select id="uxLayout" aria-label="Screen layout">
+    <option value="cockpit">COCKPIT PRO</option><option value="nav">NAV FOCUS</option><option value="track">TRACK TELEMETRY</option></select></label>
+  <button class="chip" id="uxTools" aria-expanded="false" aria-controls="rigBar">TOOLS ▾</button>
+</div>
 
 <div class="bar">
   <input id="name" maxlength="40" placeholder="SESSION NAME" autocomplete="off" spellcheck="false">
@@ -466,6 +655,7 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
 </div>
 <div id="camBox"><canvas id="camC" width="320" height="180"></canvas><span id="camTag">CAM SCAN · --</span></div>
 <video id="camV" playsinline muted style="display:none"></video>
+<video id="strmV" autoplay muted playsinline aria-hidden="true"></video>
 <div id="rv" role="dialog" aria-modal="true" aria-label="Recorded route viewer">
   <div class="rvTop">
     <b>ROUTE VIEWER<small>REAL ROAD // GPS · HOLO REPLAY · NOT LIVE GPS</small></b>
@@ -491,6 +681,7 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
     <span id="rvDelta">Δ --</span>
   </div>
   <div id="rvRead">—</div>
+  <div id="rvCoach"></div>
   <div id="rvMsg">Select a saved session or import a .CSV / .GPX export. 1 finger pan · pinch zoom · twist yaw · 2-finger drag tilt · tap route to seek · double-tap re-centre on car.</div>
 </div>
 <div id="slateFx"></div>
@@ -499,7 +690,7 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
   <button data-m="drive">DRIVE</button><button data-m="run">RUN &amp; HIKE</button><button data-m="flight">FLIGHT</button><button data-m="marine">MARINE</button><button data-m="offroad">4×4</button>
 </div>
 
-<div class="hero"><div id="slim" class="slim off" title="Posted speed limit (OpenStreetMap)"><b id="slimV">--</b><i id="slimC"></i></div><b id="big">0</b><span id="bigU">KM/H</span><em id="gpsTag">GPS -- · 0 PTS · IMU --</em></div>
+<div class="hero"><div id="slim" class="slim off" title="Posted speed limit (OpenStreetMap)"><b id="slimV">--</b><i id="slimC"></i></div><svg id="uxArc" viewBox="0 0 200 156" aria-hidden="true"><path class="bk" pathLength="100" d="M30.7 140 A80 80 0 1 1 169.3 140"/><path class="fg" id="uxArcFg" pathLength="100" stroke-dasharray="0 100" d="M30.7 140 A80 80 0 1 1 169.3 140"/><text id="uxArcL" x="100" y="152" text-anchor="middle">SPEED SWEEP</text></svg><b id="big">0</b><span id="bigU">KM/H</span><em id="gpsTag">GPS -- · 0 PTS · IMU --</em></div>
 
 <!-- ===== DRIVE ===== -->
 <section class="panel" id="p-drive">
@@ -519,6 +710,7 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
     <div class="cell"><i>ENGINE RPM</i><b id="eRpm">--</b></div>
     <div class="cell"><i>COOLANT</i><b id="eCool">--</b></div>
     <div class="cell"><i>BOOST · THROTTLE</i><b id="eBoost">--</b></div>
+    <div class="cell"><i>INTAKE AIR</i><b id="eIat">--</b></div>
   </div>
   <div class="fuelbar">
     <button class="chip" id="fuelMode">FUEL</button>
@@ -644,9 +836,11 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
   <div class="hud" id="hud"></div>
 </div>
 <div class="maptools">
-  <button class="chip" id="glBtn">3D BUILDINGS</button><button class="chip" id="fogBtn">FOG OF WAR</button><button class="chip" id="stopBtn">+ STOP</button><button class="chip" id="trafBtn">TRAFFIC</button>
+  <button class="chip" id="glBtn">3D BUILDINGS</button><button class="chip" id="fogBtn">FOG OF WAR</button><button class="chip" id="stopBtn">+ STOP</button><button class="chip" id="trafBtn">TRAFFIC</button><button class="chip" id="cacheBtn">CACHE 10MI</button><button class="chip" id="gateBtn">SET GATE</button>
   <i id="mapHint">TAP MAP TO PIN DESTINATION</i>
 </div>
+<div id="cacheRow" style="display:none"><progress id="cacheBar" max="1" value="0"></progress><span id="cacheTag"></span></div>
+<div id="segBox" style="display:none"><b id="segTime">SEG --</b><span id="segInfo"></span></div>
 <canvas id="spark" width="720" height="110"></canvas>
 <div class="navcard" id="navCard">
   <div class="ng" id="navG">↑</div>
@@ -1148,7 +1342,9 @@ const _ADMIN_PASS  = '9482';
       if (!grRef) grRef = fix;
       else { const dh = metres(grRef, fix); if (dh > 15) { const g = (fix.alt - grRef.alt) / dh * 100; gpsGrade = gpsGrade == null ? g : gpsGrade * 0.5 + g * 0.5; grRef = fix; } }
     }
+    const prevFix = last;
     last = fix;
+    segFix(prevFix, fix);
     regionCheck(fix);
     glideFix();
     hist.push({ alt: fix.alt, v: fix.v }); if (hist.length > 300) hist.shift();
@@ -1174,7 +1370,8 @@ const _ADMIN_PASS  = '9482';
     dist = (lp ? lp.cd : 0) + d; vmax = Math.max(vmax, kmh);
     pts.push({ ts: fix.t, lat: fix.lat, lon: fix.lon, alt: fix.alt == null ? 0 : fix.alt, kmh, gx: gNow[0], gy: gNow[1],
                roll, pitch, vg: vPeak, steps, mode: S.mode, x, y, cd: dist,
-               rpm: obdLive() ? obd.rpm : null, cool: obdLive() ? obd.cool : null });
+               rpm: obdLive() ? obd.rpm : null, cool: obdLive() ? obd.cool : null,
+               iat: obdLive() ? obd.iat : null, mapk: obdLive() ? obd.map : null, thr: obdLive() ? obd.thr : null });
     vPeak = 0; mapCache = null;
     if (pts.length - lastSaveN >= 20 || Date.now() - lastSaveT > 15000) persist();
   }
@@ -1287,12 +1484,13 @@ const _ADMIN_PASS  = '9482';
   }
   function toCSV() {
     // OBD + film-rig columns appended at the end (old readers keep working). event=SLATE marks sync clap rows; rig = active camera tags
-    const rows = ['timestamp,lat,lon,alt_m,speed_kmh,gx,gy,roll_deg,pitch_deg,vert_g,steps,mode,rpm,coolant_c,event,rig'];
+    const rows = ['timestamp,lat,lon,alt_m,speed_kmh,gx,gy,roll_deg,pitch_deg,vert_g,steps,mode,rpm,coolant_c,event,rig,intake_c,map_kpa,throttle_pct'];
     const rigTxt = rigTags.join('|');
     const all = pts.map(p => ({ p, ev: '' })).concat(slates.map(s => ({ p: s, ev: 'SLATE' }))).sort((a, b) => a.p.ts - b.p.ts);
     for (const { p, ev } of all) rows.push([new Date(p.ts).toISOString(), p.lat.toFixed(7), p.lon.toFixed(7), p.alt.toFixed(1), p.kmh.toFixed(2),
       p.gx.toFixed(3), p.gy.toFixed(3), p.roll.toFixed(2), p.pitch.toFixed(2), p.vg.toFixed(3), p.steps, MODE_TAG[p.mode],
-      p.rpm == null ? '' : Math.round(p.rpm), p.cool == null ? '' : Math.round(p.cool), ev, ev === 'SLATE' ? (p.rig || rigTxt) : rigTxt].join(','));
+      p.rpm == null ? '' : Math.round(p.rpm), p.cool == null ? '' : Math.round(p.cool), ev, ev === 'SLATE' ? (p.rig || rigTxt) : rigTxt,
+      p.iat == null ? '' : Math.round(p.iat), p.mapk == null ? '' : Math.round(p.mapk), p.thr == null ? '' : p.thr.toFixed(1)].join(','));
     return rows.join('\n') + '\n';
   }
   function toGPX() {
@@ -1792,16 +1990,17 @@ const _ADMIN_PASS  = '9482';
   }
   async function glInit() {
     if (gl || !X.glWant) return;
-    if (navigator.onLine === false) return status('No mobile signal — offline vector canvas map active.');
+    if (navigator.onLine === false && !offHas()) return status('No mobile signal — offline vector canvas map active.');
     try { loadCSS(CDN.glCss); if (!window.maplibregl) await loadJS(CDN.glJs); }
-    catch (e) { return glOff('3D map library unreachable — offline vector canvas active.'); }
+    catch (e) { if (!(await offLib())) return glOff('3D map library unreachable — offline vector canvas active.'); }
+    offProto();
     if (!window.maplibregl || gl || !X.glWant) return;
     const tok = ++glTok, here = last || pts[pts.length - 1] || org;
     mapMode(true);
     let ok = false;
     try {
       gl = new maplibregl.Map({ container: 'gl', style: STYLE_URL, center: here ? [here.lon, here.lat] : [0, 25], zoom: here ? 16 : 1.6,
-                                pitch: here ? 55 : 0, maxPitch: 75, attributionControl: false, antialias: true });
+                                pitch: here ? 55 : 0, maxPitch: 75, attributionControl: false, antialias: true, transformRequest: offTx });
     } catch (e) { return glOff('WebGL unavailable — offline vector canvas active.'); }
     gl.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     setTimeout(() => { if (!ok && tok === glTok) glOff('3D map tiles timed out (weak signal) — offline vector canvas active.'); }, 15000);
@@ -2187,7 +2386,7 @@ const _ADMIN_PASS  = '9482';
     mq = mqtt.connect(BROKER, { clientId: crewId + '_' + Date.now().toString(36), clean: true, keepalive: 30, reconnectPeriod: 4000,
                                 connectTimeout: 10000, will: { topic: crewTopic + '/' + crewId, payload: will, qos: 0, retain: false } });
     const me = mq;
-    mq.on('connect', () => { if (mq !== me) return; mqOk = true; mq.subscribe(crewTopic + '/+'); crewMsg('LINKED · ' + room + ' as ' + cs + ' · AES-256-GCM'); beacon(true); crewUI(); });
+    mq.on('connect', () => { if (mq !== me) return; mqOk = true; mq.subscribe(crewTopic + '/+'); crewMsg('LINKED · ' + room + ' as ' + cs + ' · AES-256-GCM'); beacon(true); segShare(); crewUI(); });
     mq.on('reconnect', () => { if (mq === me) crewMsg('Reconnecting to crew relay…'); });
     mq.on('offline', () => { if (mq === me) { mqOk = false; crewMsg('Relay offline — will retry when signal returns.'); } });
     mq.on('error', e => { if (mq === me) crewMsg('Relay error: ' + (e && e.message || e)); });
@@ -2196,6 +2395,7 @@ const _ADMIN_PASS  = '9482';
       let m; try { m = await unseal(payload.toString()); } catch (e) { return; }
       if (!m || typeof m.id !== 'string' || !/^g[0-9a-f]{12}$/.test(m.id) || m.id === crewId) return;
       if (m.bye) { delete crew[m.id]; if (crewSel === m.id) crewSel = null; glCrew(); crewUI(); return; }
+      if (m.seg || m.segT != null) return segRx(m);   // SEGMENTS: shared gates / finished times (no position in these packets)
       const lat = +m.lat, lon = +m.lon;
       if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
       const c = crew[m.id] || (crew[m.id] = { id: m.id, col: COLS[colN++ % COLS.length], trail: [] });
@@ -2280,16 +2480,76 @@ const _ADMIN_PASS  = '9482';
   const PEERJS_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
   const CAM_MEDIA = { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15 } }, audio: false };
   let strmOn = false, strmStream = null, strmPeer = null, strmCall = null, strmDialTmr = null, strmPc = false;
+  // Cellular (4G/5G CGNAT) fix: TURN relays so ICE can connect when both ends are behind carrier NAT
+  const STRM_ICE = [{ urls: 'stun:stun.l.google.com:19302' },
+    { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'],
+      username: 'openrelayproject', credential: 'openrelayproject' }];
+  let strmWake = null, strmT0 = 0, strmFs = 0, strmFsT = 0, strmWatchTmr = null, strmHash = '', strmRoom = '';
+  let camMqC = null, camMqTmr = null, camMqBusy = false, camMqCv = null;
   async function strmIds(room) {
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('germanese-cam|' + room)));
     const x = Array.from(h, b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
-    return { me: 'gapex-cam-' + x, pc: 'gapex-pip-' + x };
+    return { me: 'gapex-cam-' + x, pc: 'gapex-pip-' + x, h: x };
+  }
+  // iOS Safari stops decoding a MediaStream nobody renders: keep it attached to a live (muted, inline, 2 px) <video>
+  function strmVid(on) {
+    const v = $('strmV'); if (!v) return;
+    if (on && strmStream) { v.muted = true; v.srcObject = strmStream; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    else { try { v.pause(); } catch (e) {} v.srcObject = null; }
+  }
+  async function strmWakeOn() {
+    try {
+      if (strmOn && !strmWake && 'wakeLock' in navigator) {
+        const w = await navigator.wakeLock.request('screen');
+        if (!strmOn) { w.release(); return; }
+        strmWake = w; w.addEventListener('release', () => { if (strmWake === w) strmWake = null; });
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && strmOn) { strmVid(true); strmWakeOn(); } });
+  async function strmWatch() {   // WebRTC frame watchdog: no outbound video frames for 5 s → MQTT JPEG fallback
+    if (!strmOn) return;
+    let fs = 0; const pc = strmCall && strmCall.peerConnection;
+    if (pc && pc.connectionState === 'connected')
+      try { (await pc.getStats()).forEach(r => { if (r.type === 'outbound-rtp' && (r.kind || r.mediaType) === 'video') fs += r.framesSent || 0; }); } catch (e) {}
+    const now = Date.now();
+    if (fs < strmFs) strmFs = fs; else if (fs > strmFs) { strmFs = fs; strmFsT = now; }
+    if (now - strmFsT < 3000) { if (camMqTmr) camMqStop('STREAM CAM · WebRTC video flowing — MQTT JPEG fallback off.'); }
+    else if (now - Math.max(strmT0, strmFsT) > 5000 && !camMqTmr) camMqStart();
+  }
+  async function camMqStart() {
+    camMqTmr = setInterval(camMqTick, 500);   // 2 FPS
+    try { if (!window.mqtt) await loadJS(CDN.mqtt); } catch (e) {}
+    if (!camMqTmr || !strmOn) return;
+    if (!window.mqtt) { camMqStop(); return status('STREAM CAM · MQTT fallback unavailable (relay library failed to load).'); }
+    try { if (!mq || !crewKey) await crewKeys(strmRoom); } catch (e) {}
+    if (!(mq && mqOk) && !camMqC)
+      camMqC = mqtt.connect(BROKER, { clientId: crewId + '_cam_' + Date.now().toString(36), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 10000 });
+    strmUI(); status('STREAM CAM · no WebRTC video after 5 s — fallback: 320×180 JPEG · 2 FPS · AES-GCM over MQTT germanese/cam/v1/' + strmHash);
+  }
+  function camMqStop(why) {
+    const was = !!camMqTmr; clearInterval(camMqTmr); camMqTmr = null;
+    const c = camMqC; camMqC = null; if (c) try { c.end(true); } catch (e) {}
+    strmUI(); if (was && why) status(why);
+  }
+  async function camMqTick() {
+    const c = mq && mqOk ? mq : camMqC, v = $('strmV');
+    if (!strmOn || camMqBusy || !c || !c.connected || !crewKey || !strmHash || !v || v.readyState < 2 || !v.videoWidth) return;
+    camMqBusy = true;
+    try {
+      const cv = camMqCv || (camMqCv = Object.assign(document.createElement('canvas'), { width: 320, height: 180 })), x = cv.getContext('2d');
+      const vw = v.videoWidth, vh = v.videoHeight, s = Math.max(320 / vw, 180 / vh), sw = 320 / s, sh = 180 / s;
+      x.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 320, 180);
+      const jpg = cv.toDataURL('image/jpeg', 0.45).split(',')[1];
+      c.publish('germanese/cam/v1/' + strmHash, await seal({ id: crewId, cs: X.cs, t: Date.now(), w: 320, h: 180, q: 0.45, fps: 2, fmt: 'jpeg', jpg }), { qos: 0 });
+    } catch (e) {}
+    camMqBusy = false;
   }
   function strmUI() {
     const b = $('streamCamBtn'), g = $('camLiveBadge'); if (!b || !g) return;
     b.classList.toggle('on', strmOn); b.textContent = strmOn ? 'STREAM CAM ■' : 'STREAM CAM';
     g.classList.toggle('on', strmOn); g.classList.toggle('wait', strmOn && !strmPc);
-    g.textContent = strmOn ? 'CAM LIVE • NO MIC' : '';
+    g.textContent = strmOn ? (camMqTmr ? 'CAM LIVE • MQTT JPEG' : 'CAM LIVE • NO MIC') : '';
     g.title = strmOn ? (strmPc ? 'Streaming to DASHCAM PiP on the PC' : 'Camera live — waiting for DASHCAM PiP on the PC') : '';
   }
   function strmAttach(c) {
@@ -2319,7 +2579,10 @@ const _ADMIN_PASS  = '9482';
     if (!window.Peer) { strmStop(); return status('STREAM CAM · PeerJS failed to load — needs mobile data.'); }
     const ids = await strmIds(room);
     strmOn = true; strmPc = false; strmUI();
-    const peer = strmPeer = new Peer(ids.me);
+    strmHash = ids.h; strmRoom = room; strmT0 = Date.now(); strmFs = 0; strmFsT = 0;
+    strmVid(true); strmWakeOn();
+    clearInterval(strmWatchTmr); strmWatchTmr = setInterval(strmWatch, 1000);
+    const peer = strmPeer = new Peer(ids.me, { config: { iceServers: STRM_ICE } });
     const dial = () => {
       if (!strmOn || strmPeer !== peer || !peer.open || strmCall) return;
       try { strmAttach(peer.call(ids.pc, strmStream)); } catch (e) {}
@@ -2337,6 +2600,8 @@ const _ADMIN_PASS  = '9482';
   }
   function strmStop(why) {
     strmOn = false; strmPc = false; clearInterval(strmDialTmr); strmDialTmr = null;
+    clearInterval(strmWatchTmr); strmWatchTmr = null; camMqStop(); strmVid(false);
+    const wl = strmWake; strmWake = null; if (wl) try { wl.release(); } catch (e) {}
     const c = strmCall, p = strmPeer; strmCall = strmPeer = null;
     try { if (c) c.close(); } catch (e) {}
     try { if (p) p.destroy(); } catch (e) {}
@@ -3020,7 +3285,24 @@ const _ADMIN_PASS  = '9482';
   // ---------------- OBD-II ECU (ELM327 over Web Bluetooth LE: UART services 0xFFF0 / 0xFFE0) ----------------
   const OBD_SVC = [0xFFF0, 0xFFE0, 0x18F0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
   const OBD_PIDS = [['0C', 2, b => (b[0] * 256 + b[1]) / 4, 'rpm', 1], ['0D', 1, b => b[0], 'kmh', 1], ['0B', 1, b => b[0], 'map', 1],
-                    ['11', 1, b => b[0] * 100 / 255, 'thr', 1], ['05', 1, b => b[0] - 40, 'cool', 8]];   // [pid, bytes, decode, key, every Nth cycle]
+                    ['11', 1, b => b[0] * 100 / 255, 'thr', 1], ['05', 1, b => b[0] - 40, 'cool', 8],
+                    ['0F', 1, b => b[0] - 40, 'iat', 8]];   // [pid, bytes, decode, key, every Nth cycle]
+  const obdWarn = { cool: 0, iat: 0 };
+  function obdAlerts() {   // UK voice guidance: coolant > 105 °C, intake air > 65 °C (repeat at most once a minute, re-arm after cooling)
+    if (!obdLive()) return; const now = Date.now();
+    if (obd.cool != null) {
+      if (obd.cool > 105 && now - obdWarn.cool > 60000) {
+        obdWarn.cool = now; status('⚠ COOLANT ' + Math.round(obd.cool) + '°C — over 105°C. Ease off and let the engine cool.');
+        say('Warning. Coolant temperature ' + Math.round(obd.cool) + ' degrees. Ease off and let the engine cool down.', true, true);
+      } else if (obd.cool < 100) obdWarn.cool = 0;
+    }
+    if (obd.iat != null) {
+      if (obd.iat > 65 && now - obdWarn.iat > 60000) {
+        obdWarn.iat = now; status('⚠ INTAKE AIR ' + Math.round(obd.iat) + '°C — heat soak, power will drop.');
+        say('Caution. Intake air temperature ' + Math.round(obd.iat) + ' degrees. Heat soak, expect reduced power.', true, true);
+      } else if (obd.iat < 60) obdWarn.iat = 0;
+    }
+  }
   function obdLive() { return obd.on && Date.now() - obd.t < 5000; }
   function obdUI() {
     const b = $('obdBtn'); if (!b) return;
@@ -3037,6 +3319,7 @@ const _ADMIN_PASS  = '9482';
            (obd.thr != null ? (g == null ? '' : ' · ') + Math.round(obd.thr) + '%' : '');
     }
     $('eBoost').textContent = bt;
+    $('eIat').textContent = ok && obd.iat != null ? (S.imperial ? Math.round(obd.iat * 1.8 + 32) + '°F' : Math.round(obd.iat) + '°C') : '--';
   }
   function obdRx(e) {
     const v = e.target.value; let s = '';
@@ -3072,7 +3355,7 @@ const _ADMIN_PASS  = '9482';
         if (b && b.length >= nb) { obd[key] = fn(b); obd.t = Date.now(); obd.miss[pid] = 0; }
         else obd.miss[pid] = (obd.miss[pid] || 0) + 1;
       }
-      obd.n++; obdUI();
+      obd.n++; obdUI(); obdAlerts();
       if (!obd.t || Date.now() - obd.t > 5000) await new Promise(r => setTimeout(r, 400));   // ECU silent (ignition off?): back off
     }
   }
@@ -3105,7 +3388,7 @@ const _ADMIN_PASS  = '9482';
       for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await obdCmd(c, c === 'ATZ' ? 2500 : 1200);
       const r = await obdCmd('0100', 8000);                              // first request runs the protocol auto-search
       obd.busy = false; obdUI();
-      status(/41\s*00/i.test(r) ? 'OBD-II ECU linked ▸ ' + (dev.name || 'ELM327') + ' · live RPM / coolant / boost / throttle.'
+      status(/41\s*00/i.test(r) ? 'OBD-II ECU linked ▸ ' + (dev.name || 'ELM327') + ' · live RPM / coolant / intake air / boost / throttle.'
                                : 'OBD-II adapter linked, ECU not answering yet — switch the ignition ON.');
       obdLoop();
     } catch (e) {
@@ -3118,7 +3401,7 @@ const _ADMIN_PASS  = '9482';
     const was = obd.on; obd.on = false; obd.busy = false;
     try { if (obd.rx) obd.rx.removeEventListener('characteristicvaluechanged', obdRx); } catch (e) {}
     try { if (obd.dev) { obd.dev.removeEventListener('gattserverdisconnected', obdLost); if (obd.dev.gatt.connected) obd.dev.gatt.disconnect(); } } catch (e) {}
-    Object.assign(obd, { dev: null, rx: null, tx: null, wait: null, buf: '', rpm: null, kmh: null, cool: null, map: null, thr: null, t: 0 });
+    Object.assign(obd, { dev: null, rx: null, tx: null, wait: null, buf: '', rpm: null, kmh: null, cool: null, iat: null, map: null, thr: null, t: 0 });
     if (was && !quiet) status('OBD-II link closed.');
     obdUI();
   }
@@ -3528,6 +3811,206 @@ const _ADMIN_PASS  = '9482';
                 jpg_w: KW, jpg_h: KH, jpg_focal_px: FOCAL * KW / CW, jpg_quality: KQ, jpg_every_n: 5 }, slates: slates.map(s => new Date(s.ts).toISOString()), keyframes: kfs }), 'application/json');
   };
 
+  // ================= OFFLINE MAP · CACHE 10MI (OpenFreeMap style + vector tiles + sprites + glyphs + MapLibre → CacheStorage) =================
+  // MapLibre requests to tiles.openfreemap.org are routed through the gxc:// protocol: cache first, network second.
+  // Raster tiles from tile.openstreetmap.org are deliberately NOT bulk-fetched (the OSM tile usage policy forbids pre-fetching).
+  var OFF_CACHE = 'gx_offline_tiles_v1', OFF_R = 16093, offBusy = false, offProtoOn = false;   // 10 miles = 16.093 km
+  function offHas() { try { return !!localStorage.getItem('gx_offline_tiles_meta_v1'); } catch (e) { return false; } }
+  function offProto() {
+    if (offProtoOn || !window.maplibregl || !maplibregl.addProtocol || !('caches' in window)) return;
+    offProtoOn = true;
+    maplibregl.addProtocol('gxc', async (params, ac) => {
+      const url = 'https://' + params.url.replace(/^gxc:\/\//, '');
+      let res = null;
+      try { res = await caches.match(url, { cacheName: OFF_CACHE }); } catch (e) {}
+      if (!res) { res = await fetch(url, { signal: ac && ac.signal }); if (!res.ok) throw new Error('HTTP ' + res.status); }
+      return { data: params.type === 'json' ? await res.json() : params.type === 'string' ? await res.text() : await res.arrayBuffer() };
+    });
+  }
+  function offTx(url) {
+    return offProtoOn && offHas() && /^https:\/\/tiles\.openfreemap\.org\//.test(url) ? { url: 'gxc://' + url.slice(8) } : { url };
+  }
+  async function offLib() {   // no signal: load MapLibre JS/CSS from the offline cache
+    try {
+      if (!('caches' in window)) return false;
+      const js = await caches.match(CDN.glJs, { cacheName: OFF_CACHE }), css = await caches.match(CDN.glCss, { cacheName: OFF_CACHE });
+      if (!js) return false;
+      if (css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = URL.createObjectURL(await css.blob()); document.head.appendChild(l); }
+      await loadJS(URL.createObjectURL(new Blob([await js.text()], { type: 'text/javascript' })));
+      return !!window.maplibregl;
+    } catch (e) { return false; }
+  }
+  function offUI(done, tot, txt) {
+    const b = $('cacheBtn'), row = $('cacheRow'); if (!b || !row) return;
+    row.style.display = offBusy ? '' : 'none';
+    if (offBusy && tot) { $('cacheBar').max = tot; $('cacheBar').value = done; }
+    if (offBusy) $('cacheTag').textContent = txt || (done + ' / ' + tot + ' · ' + Math.round(done / Math.max(1, tot) * 100) + '%');
+    b.classList.toggle('on', offBusy || offHas());
+    b.textContent = offBusy ? 'CACHING ■' : offHas() ? 'CACHE 10MI ✓' : 'CACHE 10MI';
+  }
+  const offX = (lo, z) => Math.floor((lo + 180) / 360 * 2 ** z);
+  const offY = (la, z) => { const r = la * rad; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+  async function offCache() {
+    if (offBusy) { offBusy = false; return offUI(); }   // second tap cancels
+    if (!('caches' in window)) return status('CACHE 10MI needs CacheStorage (open the page over https).');
+    const c = last || pts[pts.length - 1];
+    if (!c) return status('CACHE 10MI needs a GPS fix first.');
+    if (navigator.onLine === false) return status('CACHE 10MI needs mobile data or Wi-Fi to download.');
+    offBusy = true; offUI(0, 1, 'READING MAP STYLE…');
+    let tot = 0, ok = 0, fail = 0;
+    try {
+      const cache = await caches.open(OFF_CACHE), urls = new Set([STYLE_URL, CDN.glJs, CDN.glCss]);
+      const style = await (await fetch(STYLE_URL)).json();
+      const dLat = OFF_R / 111320, dLon = OFF_R / (111320 * Math.cos(c.lat * rad));
+      for (const s of Object.values(style.sources || {})) {
+        if (s.type !== 'vector' && s.type !== 'raster') continue;
+        let tj = s; if (s.url) { urls.add(s.url); tj = await (await fetch(s.url)).json(); }
+        const tpl = (tj.tiles || [])[0]; if (!tpl || /openstreetmap\.org/i.test(tpl)) continue;
+        const z0 = Math.max(8, tj.minzoom || 0), z1 = Math.min(14, tj.maxzoom == null ? 14 : tj.maxzoom);
+        for (let z = z0; z <= z1; z++) {
+          const x0 = offX(c.lon - dLon, z), x1 = offX(c.lon + dLon, z), y0 = offY(c.lat + dLat, z), y1 = offY(c.lat - dLat, z);
+          for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) urls.add(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+        }
+      }
+      const spr = Array.isArray(style.sprite) ? style.sprite.map(s => s.url) : style.sprite ? [style.sprite] : [];
+      for (const s of spr) for (const sx of ['.json', '.png', '@2x.json', '@2x.png']) urls.add(s + sx);
+      if (style.glyphs) {
+        const fonts = new Set();
+        for (const l of style.layers || []) { const f = l.layout && l.layout['text-font']; if (Array.isArray(f) && f.length && f.every(v => typeof v === 'string')) fonts.add(f.join(',')); }
+        for (const f of fonts) for (const r of ['0-255', '256-511', '8192-8447']) urls.add(style.glyphs.replace('{fontstack}', f).replace('{range}', r));
+      }
+      const list = [...urls]; tot = list.length; let i = 0, n = 0;
+      const worker = async () => {
+        while (offBusy && i < list.length) {
+          const u = list[i++];
+          try { if (await cache.match(u)) ok++; else { const r = await fetch(u); if (r.ok) { await cache.put(u, r); ok++; } else fail++; } } catch (e) { fail++; }
+          if (++n % 4 === 0 || n === tot) offUI(n, tot);
+        }
+      };
+      await Promise.all(Array.from({ length: 6 }, worker));
+      if (ok) localStorage.setItem('gx_offline_tiles_meta_v1', JSON.stringify({ t: Date.now(), lat: +c.lat.toFixed(4), lon: +c.lon.toFixed(4), n: ok }));
+      if (window.maplibregl) offProto();
+      status((offBusy ? '📦 OFFLINE MAP CACHED · ' : '📦 CACHE STOPPED · ') + ok + ' / ' + tot + ' files (10-mile radius, zoom 8–14)' + (fail ? ' · ' + fail + ' failed' : '') +
+             ' — map visuals now survive dead zones here.');
+    } catch (e) { status('CACHE 10MI failed ▸ ' + (e && e.message || e)); }
+    offBusy = false; offUI();
+  }
+  $('cacheBtn').onclick = offCache; offUI();
+
+  // ================= SEGMENTS · SET GATE start/finish · live 0.01 s sector timer · PB · CREW LINK leaderboard =================
+  var SEG_KEY = 'gx_segments_v1', GATE_R = 25, SG = { s: null, f: null, at: 0, pb: {}, board: {} }, gateArm = null, segRun = null, segLast = null, gateMk = [], gateMkMap = null;
+  try { Object.assign(SG, JSON.parse(localStorage.getItem(SEG_KEY) || '{}')); } catch (e) {}
+  function segSave() { try { localStorage.setItem(SEG_KEY, JSON.stringify(SG)); } catch (e) {} }
+  function segK() { return SG && SG.s && SG.f ? [SG.s.lat, SG.s.lon, SG.f.lat, SG.f.lon].map(v => (+v).toFixed(5)).join(',') : ''; }
+  function fmtSeg(ms) { const s = Math.max(0, ms) / 1000, m = Math.floor(s / 60); return (m ? m + ':' + (s - m * 60).toFixed(2).padStart(5, '0') : s.toFixed(2)) + ' s'; }
+  function gateDrop(lat, lon) {
+    const which = gateArm || (SG.s && !SG.f ? 'f' : 's');
+    gateArm = null; SG[which] = { lat: +lat.toFixed(6), lon: +lon.toFixed(6) }; SG.at = Date.now(); segRun = null; segLast = null; segSave();
+    status(which === 's' ? '⛳ START GATE set — press SET GATE again for the FINISH gate.' : '🏁 FINISH GATE set — segment armed. Cross the START gate to begin timing.');
+    if (SG.s && SG.f) segShare();
+    segUI(); segMk(true);
+  }
+  function gateBtn() {
+    if (gateArm) { if (!last) return status('SET GATE · no GPS fix — tap the map instead.'); return gateDrop(last.lat, last.lon); }
+    if (SG.s && SG.f) {
+      if (!confirm('Clear the START and FINISH gates?')) return;
+      SG.s = SG.f = null; segRun = null; segLast = null; segSave(); segUI(); segMk(true); return status('Segment gates cleared.');
+    }
+    gateArm = SG.s ? 'f' : 's'; segUI();
+    if (glOn && gl) return status('Tap the map to drop the ' + (gateArm === 's' ? 'START' : 'FINISH') + ' gate — or press the button again to use your GPS position.');
+    if (!last) { gateArm = null; segUI(); return status('SET GATE needs a GPS fix (or the 3D map to tap on).'); }
+    gateDrop(last.lat, last.lon);
+  }
+  $('gl').addEventListener('click', e => {   // capture phase: while armed, a map tap drops the gate instead of pinning a destination
+    if (!gateArm || !gl) return;
+    e.stopPropagation(); e.preventDefault();
+    const r = $('gl').getBoundingClientRect(), ll = gl.unproject([e.clientX - r.left, e.clientY - r.top]);
+    gateDrop(ll.lat, ll.lng);
+  }, true);
+  function gatePass(a, b, g) {   // closest approach of GPS step a→b to gate g → interpolated crossing time (ms), or null
+    const kx = Math.cos(g.lat * rad) * R * rad, ky = R * rad;
+    const ax = (a.lon - g.lon) * kx, ay = (a.lat - g.lat) * ky, dx = (b.lon - a.lon) * kx, dy = (b.lat - a.lat) * ky, L = dx * dx + dy * dy;
+    if (L < 0.25) return null;
+    const t = -(ax * dx + ay * dy) / L;
+    if (t <= 0 || t > 1) return null;
+    return Math.hypot(ax + dx * t, ay + dy * t) <= GATE_R ? a.t + (b.t - a.t) * t : null;
+  }
+  function segFix(a, b) {
+    if (!SG) return;
+    segMk();
+    if (!a || !b || !SG.s || !SG.f || b.acc > 40 || !(b.t > a.t)) return;
+    const loop = metres(SG.s, SG.f) < GATE_R * 4;
+    if (segRun) {
+      if (!segRun.away && metres(b, SG.f) > GATE_R * 3) segRun.away = true;
+      const tf = segRun.away ? gatePass(a, b, SG.f) : null;
+      if (tf != null) return segDone(tf - segRun.t0);
+      if (!loop) { const ts = gatePass(a, b, SG.s); if (ts != null) { segRun = { t0: ts, away: false }; return status('⏱ Segment restarted at the START gate.'); } }
+      if (b.t - segRun.t0 > 1800000) { segRun = null; segUI(); status('Segment timer aborted (over 30 min).'); }
+      return;
+    }
+    const ts = gatePass(a, b, SG.s);
+    if (ts != null) { segRun = { t0: ts, away: false }; segLast = null; status('⏱ SEGMENT START — timing to the FINISH gate.'); say('Segment started.', false, true); segUI(); }
+  }
+  function segDone(ms) {
+    segRun = null; segLast = ms;
+    const k = segK(), pb = SG.pb[k], isPb = pb == null || ms < pb, me = X.cs || 'YOU';
+    if (isPb) SG.pb[k] = Math.round(ms);
+    const bd = SG.board[k] = SG.board[k] || {}; if (bd[me] == null || ms < bd[me]) bd[me] = Math.round(ms);
+    segSave();
+    status('🏁 SEGMENT ' + fmtSeg(ms) + (isPb ? ' · NEW PB' : ' · PB ' + fmtSeg(pb) + ' (+' + ((ms - pb) / 1000).toFixed(2) + ' s)'));
+    say('Segment complete. ' + (ms / 1000).toFixed(2) + ' seconds.' + (isPb ? ' New personal best.' : ''), true, true);
+    segShare(ms); segUI();
+  }
+  async function segShare(ms) {
+    if (!mq || !mqOk || !crewKey || !SG.s || !SG.f) return;
+    const m = { id: crewId, cs: X.cs, segK: segK(), t: Date.now() };
+    if (ms == null) m.seg = { s: SG.s, f: SG.f, at: SG.at || 0 }; else m.segT = Math.round(ms);
+    try { mq.publish(crewTopic + '/' + crewId, await seal(m), { qos: 1 }); } catch (e) {}
+  }
+  function segRx(m) {
+    const okG = g => g && isFinite(+g.lat) && isFinite(+g.lon) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lon) <= 180;
+    const cs = String(m.cs || '?').slice(0, 16);
+    if (m.seg && okG(m.seg.s) && okG(m.seg.f) && (!(SG.s && SG.f) || (+m.seg.at || 0) > (SG.at || 0))) {
+      const prev = segK();
+      SG.s = { lat: +(+m.seg.s.lat).toFixed(6), lon: +(+m.seg.s.lon).toFixed(6) }; SG.f = { lat: +(+m.seg.f.lat).toFixed(6), lon: +(+m.seg.f.lon).toFixed(6) };
+      SG.at = +m.seg.at || Date.now(); gateArm = null;
+      if (segK() !== prev) { segRun = null; segLast = null; status('⛳ ' + cs + ' shared segment gates — you are now running the same stretch.'); }
+      segSave(); segMk(true);
+    }
+    if (m.segT != null && typeof m.segK === 'string' && m.segK.length < 80 && +m.segT > 0 && +m.segT < 36e5) {
+      const b = SG.board[m.segK] = SG.board[m.segK] || {};
+      if (b[cs] == null || +m.segT < b[cs]) { b[cs] = Math.round(+m.segT); segSave(); if (m.segK === segK()) status('⏱ ' + cs + ' ran the segment in ' + fmtSeg(+m.segT)); }
+    }
+    segUI();
+  }
+  function segUI() {
+    const b = $('gateBtn'), box = $('segBox'); if (!b || !box) return;
+    const both = !!(SG.s && SG.f);
+    b.classList.toggle('on', both || !!gateArm);
+    b.textContent = gateArm ? (gateArm === 's' ? 'TAP: START GATE' : 'TAP: FINISH GATE') : both ? 'GATES ✓ · CLEAR' : SG.s ? 'SET FINISH GATE' : 'SET GATE';
+    box.style.display = SG.s ? '' : 'none';
+    const k = segK(), pb = SG.pb[k], lb = Object.entries(SG.board[k] || {}).sort((x, y) => x[1] - y[1]).slice(0, 5);
+    $('segInfo').textContent = !both ? 'START GATE SET · ADD FINISH' :
+      (pb != null ? 'PB ' + fmtSeg(pb) : 'NO PB YET') + (lb.length ? ' · CREW: ' + lb.map(([n, t], i) => (i + 1) + '. ' + n + ' ' + fmtSeg(t)).join(' · ') : '');
+    segTick();
+  }
+  function segTick() {
+    const e = $('segTime'); if (!e || !SG.s) return;
+    e.textContent = segRun ? '● ' + fmtSeg(Date.now() - segRun.t0) : segLast != null ? 'LAST ' + fmtSeg(segLast) : SG.f ? 'ARMED · CROSS START' : 'SEG --';
+  }
+  setInterval(() => { if (segRun) segTick(); }, 47);
+  function segMk(force) {
+    if (!gl || !window.maplibregl || (gateMkMap === gl && !force)) return;
+    gateMk.forEach(m => { try { m.remove(); } catch (e) {} }); gateMk = []; gateMkMap = gl;
+    [['s', '#00E676', 'START'], ['f', '#E10600', 'FINISH']].forEach(([k, col, t]) => {
+      const g = SG[k]; if (!g) return;
+      const el = document.createElement('div'); el.textContent = '⛳ ' + t;
+      el.style.cssText = 'padding:2px 6px;border-radius:4px;font:700 10px sans-serif;color:#000;background:' + col + ';box-shadow:0 0 8px ' + col;
+      gateMk.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([g.lon, g.lat]).addTo(gl));
+    });
+  }
+  $('gateBtn').onclick = gateBtn; segUI();
+
   requestAnimationFrame(loop);
 })();
 
@@ -3643,13 +4126,61 @@ const _ADMIN_PASS  = '9482';
     const sc = $('rvScrub'); sc.max = arr.length - 1; sc.value = 0;
     if (V.gRaw) ghost(V.gRaw, V.gName, true);
     msg('Loaded ' + name + ' · ' + arr.length + ' points · ' + (st.hasG ? 'recorded G' : 'G derived from GPS') + '.');
-    playUI(); resize(); reset(); readout();
+    coach(); playUI(); resize(); reset(); readout();
   }
+  // ---------- CORNER & APEX COACH (|lat G| > 0.35 runs → braking point, min apex speed, peak G, Δ vs ghost) ----------
+  function corners(P) {
+    const n = P.length, runs = []; let s = -1;
+    for (let i = 0; i < n; i++) {
+      const hot = Math.abs(P[i].latG) > 0.35 && P[i].kmh > 10;
+      if (hot && s < 0) s = i; else if (!hot && s >= 0) { runs.push([s, i - 1]); s = -1; }
+    }
+    if (s >= 0) runs.push([s, n - 1]);
+    const M = [];
+    for (const r of runs) { const L = M[M.length - 1]; if (L && P[r[0]].cd - P[L[1]].cd < 15 && Math.sign(P[r[0]].latG) === Math.sign(P[L[1]].latG)) L[1] = r[1]; else M.push(r.slice()); }
+    return M.filter(([a, b]) => b > a && P[b].cd - P[a].cd >= 8).map(([a, b], k) => {
+      let ap = a, pk = 0;
+      for (let i = a; i <= b; i++) { if (P[i].kmh < P[ap].kmh) ap = i; pk = Math.max(pk, Math.abs(P[i].latG)); }
+      let br = a;
+      for (let i = a - 1; i >= 0 && P[a].cd - P[i].cd < 150; i--) { if (P[i].lonG <= -0.15) br = i; else if (br < a || P[a].cd - P[i].cd > 40) break; }
+      return { k: k + 1, a, b, ap, br, braked: br < a, pk, vmin: P[ap].kmh, dir: Math.sign(P[ap].latG || P[a].latG), t: P[b].rt - P[br].rt, dt: null };
+    });
+  }
+  function gNear(p, from) {   // nearest ghost index (same local frame) at or after `from`, within 40 m
+    const G = V.gh; let bi = -1, bd = Infinity;
+    for (let i = from; i < G.length; i++) { const d = (G[i].x - p.x) ** 2 + (G[i].y - p.y) ** 2; if (d < bd) { bd = d; bi = i; } }
+    return bd <= 1600 ? bi : -1;
+  }
+  function coach() {
+    const P = V.pts; V.cn = P.length > 2 ? corners(P) : [];
+    if (V.gh) {
+      let f = 0;
+      for (const c of V.cn) {
+        const i0 = gNear(P[c.br], f), i1 = i0 < 0 ? -1 : gNear(P[c.b], i0);
+        if (i0 >= 0 && i1 > i0) { c.dt = c.t - (V.gh[i1].rt - V.gh[i0].rt); f = i0; } else c.dt = null;
+      }
+    }
+    const box = $('rvCoach'); if (!box) return;
+    if (!V.cn.length) { box.innerHTML = P.length > 2 ? '<b>CORNER COACH</b> · no corners above 0.35 G on this route.' : ''; return; }
+    const tot = V.cn.reduce((s, c) => s + (c.dt || 0), 0), has = V.cn.some(c => c.dt != null);
+    box.innerHTML = '<b>CORNER COACH · ' + V.cn.length + ' CORNERS &gt; 0.35 G</b>' + (has ? ' · Δ vs ghost <span class="' + (tot > 0 ? 'up' : 'dn') + '">' + (tot >= 0 ? '+' : '−') + Math.abs(tot).toFixed(2) + ' s</span>' : '') +
+      V.cn.map(c => {
+        const P0 = P[c.br], lead = P[c.a].cd - P0.cd;
+        return '<div data-i="' + c.br + '">C' + c.k + ' ' + (c.dir > 0 ? '↱ R' : '↰ L') + ' · ' +
+          (c.braked ? 'BRAKE ' + Math.round(P0.kmh) + ' km/h, ' + Math.round(lead) + ' m before turn-in' : 'NO BRAKING') +
+          ' · APEX ' + Math.round(c.vmin) + ' km/h · PEAK ' + c.pk.toFixed(2) + ' G · ' + c.t.toFixed(2) + ' s' +
+          (c.dt == null ? '' : ' · <span class="' + (c.dt > 0.05 ? 'up' : c.dt < -0.05 ? 'dn' : '') + '">Δ ' + (c.dt >= 0 ? '+' : '−') + Math.abs(c.dt).toFixed(2) + ' s</span>') + '</div>';
+      }).join('');
+  }
+  $('rvCoach').addEventListener('click', e => {   // tap a corner row → seek to its braking point
+    const r = e.target.closest('[data-i]'), p = r && V.pts[+r.dataset.i]; if (!p) return;
+    V.play = false; V.t = p.rt; V.lastI = -1; V.tg = null; playUI();
+  });
   function ghost(raw, name, quiet) {
     if (!V.st) return msg('Load a main route first, then LOAD GHOST to race it.');
     const arr = clean(raw); if (arr.length < 2) return msg('Not enough GPS points in ghost ' + name + '.');
     prep(arr, V.o); arr.forEach(p => { p.X = p.x / V.st.span; p.Y = p.y / V.st.span; });
-    V.gh = arr; V.gRaw = raw; V.gName = name; V.gi = 0; ghostUI();
+    V.gh = arr; V.gRaw = raw; V.gName = name; V.gi = 0; ghostUI(); coach();
     if (!quiet) msg('Ghost ' + name + ' · ' + arr.length + ' pts — press ▶ PLAY to race both beacons.');
   }
   function ghostUI() {
@@ -3751,6 +4282,19 @@ const _ADMIN_PASS  = '9482';
     cx.globalAlpha = 1;
     const dot = (q, c, r) => { if (q[2] > cam.near) { cx.fillStyle = c; cx.beginPath(); cx.arc(q[0], q[1], r, 0, 7); cx.fill(); } };
     dot(S[0], '#00E676', 4.5); dot(S[S.length - 1], '#E10600', 4.5);
+    // corner coach markers: blue square = braking point, white ring = apex (label: min speed · peak G, red/green = slower/faster than ghost)
+    if (V.cn && V.cn.length) {
+      cx.font = '700 9px sans-serif';
+      for (const c of V.cn) {
+        const A = P[c.ap], B = P[c.br], qa = P3(A.X, A.Y, zOf(A.alt)), qb = P3(B.X, B.Y, zOf(B.alt));
+        if (c.braked && qb[2] > cam.near) { cx.fillStyle = C_BRK; cx.fillRect(qb[0] - 3, qb[1] - 3, 6, 6); }
+        if (qa[2] > cam.near) {
+          cx.strokeStyle = '#fff'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(qa[0], qa[1], 5, 0, 7); cx.stroke();
+          cx.fillStyle = c.dt == null ? '#fff' : c.dt > 0.05 ? '#FF5252' : c.dt < -0.05 ? '#00E676' : '#fff';
+          cx.fillText('C' + c.k + ' ' + Math.round(c.vmin) + ' · ' + c.pk.toFixed(2) + 'G' + (c.dt == null ? '' : ' ' + (c.dt >= 0 ? '+' : '−') + Math.abs(c.dt).toFixed(2)), qa[0] + 7, qa[1] - 6);
+        }
+      }
+    }
 
     // ghost line + beacons
     let gc = null;
@@ -3895,7 +4439,7 @@ const _ADMIN_PASS  = '9482';
     try { ghost(await readFile(f), f.name); } catch (er) { msg('Ghost import failed: ' + (er.message || er)); }
     e.target.value = '';
   };
-  $('rvGhostX').onclick = () => { V.gh = V.gRaw = null; V.gName = ''; ghostUI(); msg('Ghost removed.'); };
+  $('rvGhostX').onclick = () => { V.gh = V.gRaw = null; V.gName = ''; ghostUI(); coach(); msg('Ghost removed.'); };
   document.querySelectorAll('[data-rvv]').forEach(b => b.onclick = () => {
     V.view = b.dataset.rvv; document.querySelectorAll('[data-rvv]').forEach(x => x.classList.toggle('on', x === b)); reset();
   });
@@ -3913,6 +4457,53 @@ const _ADMIN_PASS  = '9482';
   $('rvStop').onclick = () => { V.play = false; V.t = 0; V.gi = 0; V.lastI = -1; playUI(); };
   $('rvScrub').oninput = e => seek(+e.target.value);
   window.addEventListener('resize', () => { if (rv.classList.contains('on')) resize(); });
+})();
+</script>
+<script>
+/* ===== UX CONTROLLER: theme + layout selectors, tool drawer, speed/RPM arc, OBD bars ===== */
+(function () {
+  const d = document.documentElement, $ = id => document.getElementById(id);
+  const THEMES = ['crimson', 'oled', 'amber', 'emerald', 'frost'], LAYOUTS = ['cockpit', 'nav', 'track'];
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const meta = document.querySelector('meta[name="theme-color"]');
+  function setTheme(t) {
+    if (!THEMES.includes(t)) t = 'crimson';
+    d.dataset.theme = t; store('gx_theme', t); $('uxTheme').value = t;
+    if (meta) meta.content = getComputedStyle(d).getPropertyValue('--bg').trim() || '#07090D';
+  }
+  function setLayout(l) {
+    if (!LAYOUTS.includes(l)) l = 'cockpit';
+    d.dataset.layout = l; store('gx_layout', l); $('uxLayout').value = l;
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 60);   // lets the GL map + canvases re-fit
+  }
+  setTheme(d.dataset.theme); setLayout(d.dataset.layout);
+  $('uxTheme').onchange = e => setTheme(e.target.value);
+  $('uxLayout').onchange = e => setLayout(e.target.value);
+  $('uxTools').onclick = () => {
+    const on = d.classList.toggle('gx-tools');
+    $('uxTools').classList.toggle('on', on); $('uxTools').setAttribute('aria-expanded', on); $('uxTools').textContent = on ? 'TOOLS ▴' : 'TOOLS ▾';
+  };
+  // OBD bar cells (coolant 40–120 °C, boost/throttle %, intake 0–70 °C)
+  const bars = [['eRpm', v => v / 7500], ['eCool', v => (v - 40) / 80, true], ['eBoost', null], ['eIat', v => v / 70, true]]
+    .map(([id, f, temp]) => { const el = $(id); if (el && el.parentElement) el.parentElement.classList.add('uxBarCell'); return { el, f, temp }; });
+  const num = s => { const m = String(s).match(/[-+]?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
+  const fg = $('uxArcFg'), lbl = $('uxArcL'), big = $('big');
+  setInterval(() => {
+    for (const b of bars) {
+      if (!b.el) continue;
+      const t = b.el.textContent; let p = 0;
+      if (b.f) { let v = num(t); if (b.temp && /°F/.test(t)) v = (v - 32) / 1.8; p = b.f(v); }
+      else { const pct = t.match(/(\d+)%/); p = pct ? +pct[1] / 100 : 0; }   // BOOST · THROTTLE → throttle %
+      b.el.parentElement.style.setProperty('--p', (isFinite(p) ? Math.max(0, Math.min(1, p)) * 100 : 0).toFixed(1) + '%');
+    }
+    if (d.dataset.layout !== 'track' || !fg) return;
+    const rpm = num($('eRpm') ? $('eRpm').textContent : ''), mph = /MPH/i.test($('bigU') ? $('bigU').textContent : '');
+    let f, red;
+    if (isFinite(rpm)) { f = rpm / 7500; red = rpm > 6300; lbl.textContent = 'RPM ' + Math.round(rpm); }
+    else { f = (num(big.textContent) || 0) / (mph ? 160 : 260); red = f > .85; lbl.textContent = 'SPEED SWEEP'; }
+    f = Math.max(0, Math.min(1, f));
+    fg.setAttribute('stroke-dasharray', (f * 100).toFixed(1) + ' 100'); fg.classList.toggle('red', red);
+  }, 120);
 })();
 </script>
 </body>
