@@ -252,6 +252,16 @@
   .sosb button, .sosb a { flex:1; height:52px; display:grid; place-items:center; background:#fff; color:#7a0000; border:none; font-weight:700; font-size:14px;
                           letter-spacing:.08em; text-decoration:none; border-radius:0; font-family:inherit; }
   .sosb .alt { background:transparent; color:#fff; border:2px solid #fff; }
+  /* ---- FILM RIG / SLATE / CAM SCAN ---- */
+  .rig { display:flex; flex-wrap:wrap; gap:4px; padding:4px 8px; align-items:center; }
+  .rig .chip { height:30px; font-size:10px; }
+  .rig .chip.slate { color:#000; background:var(--gd); border-color:var(--gd); }
+  #slateFx { position:fixed; inset:0; z-index:9999; pointer-events:none; display:none; }
+  #camBox { display:none; position:relative; margin:4px 8px; border:1px solid var(--line); }
+  #camBox.on { display:block; }
+  #camBox canvas { width:100%; display:block; aspect-ratio:16/9; background:#000; }
+  #camTag { position:absolute; left:6px; bottom:4px; font:700 11px sans-serif; color:var(--gd); text-shadow:0 0 3px #000; }
+  #camTag.warn { color:#E10600; }
 </style>
 </head>
 <body>
@@ -265,6 +275,15 @@
   <div class="seg"><button class="chip" id="uKm">KM/H</button><button class="chip" id="uMi">MPH</button></div>
   <button class="chip red" id="dim">STEALTH DIM</button>
 </div>
+<div class="rig" id="rigBar">
+  <button class="chip slate" id="slateBtn">🎬 SLATE SYNC</button>
+  <button class="chip" id="camBtn">CAM SCAN</button>
+  <button class="chip" id="kfBtn">KEYFRAMES ⤓</button>
+  <button class="chip" data-rig="WINDSCREEN">WINDSCREEN</button><button class="chip" data-rig="BUMPER MIC">BUMPER MIC</button><button class="chip" data-rig="CHASE DRONE">CHASE DRONE</button><button class="chip" data-rig="POV">POV</button>
+</div>
+<div id="camBox"><canvas id="camC" width="320" height="180"></canvas><span id="camTag">CAM SCAN · --</span></div>
+<video id="camV" playsinline muted style="display:none"></video>
+<div id="slateFx"></div>
 
 <div class="modes">
   <button data-m="drive">DRIVE</button><button data-m="run">RUN &amp; HIKE</button><button data-m="flight">FLIGHT</button><button data-m="marine">MARINE</button><button data-m="offroad">4×4</button>
@@ -340,6 +359,7 @@
     <div class="cell"><i>PITCH</i><b id="fPitch">0.0°</b></div>
     <div class="cell"><i>MAX ALT</i><b id="fMax">--</b></div>
   </div>
+  <div class="seg"><button class="chip" id="hudReal">HUD: REAL</button><button class="chip" id="hudInv">INVERT</button></div>
   <button class="tool zero">ZERO LEVEL (CALIBRATE MOUNT)</button>
 </section>
 
@@ -490,6 +510,10 @@
   const KTS = 1.943844, NM = 1852, TIP = 28, ANCHOR_R = 30;
   const R = 6371008.8, rad = Math.PI / 180;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // film rig / HUD state (declared early: drawHorizon + toCSV read these)
+  const jl = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  let hudInvert = localStorage.getItem('gx_hudinv') === '1';
+  const rigTags = jl('gx_rig', []), slates = jl('gx_slates', []), kfs = [];
   const v3 = {
     dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
     sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
@@ -830,10 +854,13 @@
     status('Downloaded ' + name);
   }
   function toCSV() {
-    const rows = ['timestamp,lat,lon,alt_m,speed_kmh,gx,gy,roll_deg,pitch_deg,vert_g,steps,mode,rpm,coolant_c'];   // OBD columns appended (old readers keep working)
-    for (const p of pts) rows.push([new Date(p.ts).toISOString(), p.lat.toFixed(7), p.lon.toFixed(7), p.alt.toFixed(1), p.kmh.toFixed(2),
+    // OBD + film-rig columns appended at the end (old readers keep working). event=SLATE marks sync clap rows; rig = active camera tags
+    const rows = ['timestamp,lat,lon,alt_m,speed_kmh,gx,gy,roll_deg,pitch_deg,vert_g,steps,mode,rpm,coolant_c,event,rig'];
+    const rigTxt = rigTags.join('|');
+    const all = pts.map(p => ({ p, ev: '' })).concat(slates.map(s => ({ p: s, ev: 'SLATE' }))).sort((a, b) => a.p.ts - b.p.ts);
+    for (const { p, ev } of all) rows.push([new Date(p.ts).toISOString(), p.lat.toFixed(7), p.lon.toFixed(7), p.alt.toFixed(1), p.kmh.toFixed(2),
       p.gx.toFixed(3), p.gy.toFixed(3), p.roll.toFixed(2), p.pitch.toFixed(2), p.vg.toFixed(3), p.steps, MODE_TAG[p.mode],
-      p.rpm == null ? '' : Math.round(p.rpm), p.cool == null ? '' : Math.round(p.cool)].join(','));
+      p.rpm == null ? '' : Math.round(p.rpm), p.cool == null ? '' : Math.round(p.cool), ev, ev === 'SLATE' ? (p.rig || rigTxt) : rigTxt].join(','));
     return rows.join('\n') + '\n';
   }
   function toGPX() {
@@ -954,7 +981,8 @@
     const c = $('hor'), x = c.getContext('2d'), W = c.width, H = c.height, ppd = H / 45;
     // attitude-indicator convention: the horizon moves opposite to the aircraft
     // nose-up (pitch > 0) pushes the horizon DOWN (more sky); bank right rotates the horizon LEFT (counter to the aircraft)
-    const hP = pitch, hR = roll, off = clamp(hP, -60, 60) * ppd;
+    // HUD: REAL (default) negates both axes so the indicator behaves like a real Attitude Indicator; INVERT keeps the raw sensor sign
+    const hs = hudInvert ? 1 : -1, hP = hs * pitch, hR = hs * roll, off = clamp(hP, -60, 60) * ppd;
     x.save(); x.clearRect(0, 0, W, H); x.translate(W / 2, H / 2); x.rotate(-hR * rad);
     let gr = x.createLinearGradient(0, off - H, 0, off); gr.addColorStop(0, '#02101c'); gr.addColorStop(1, '#0b4a6e');
     x.fillStyle = gr; x.fillRect(-W * 2, off - H * 3, W * 4, H * 3);
@@ -2475,6 +2503,130 @@
   if (X.glWant) glInit();
   window.addEventListener('online', () => { if (X.glWant && !gl) glInit(); });
   window.addEventListener('pagehide', () => { if (mq) try { mq.end(true); } catch (e) {} });
+
+  // ================= HUD REAL / INVERT =================
+  function hudUI() { $('hudReal').classList.toggle('on', !hudInvert); $('hudInv').classList.toggle('on', hudInvert); }
+  $('hudReal').onclick = () => { hudInvert = false; localStorage.setItem('gx_hudinv', '0'); hudUI(); status('HUD: REAL — attitude indicator (nose-up = sky, bank left = horizon tilts right).'); };
+  $('hudInv').onclick = () => { hudInvert = true; localStorage.setItem('gx_hudinv', '1'); hudUI(); status('HUD: INVERT — raw sensor sign.'); };
+  hudUI();
+
+  // ================= CAMERA RIG TAGS =================
+  function rigUI() { document.querySelectorAll('#rigBar [data-rig]').forEach(b => b.classList.toggle('on', rigTags.includes(b.dataset.rig))); }
+  document.querySelectorAll('#rigBar [data-rig]').forEach(b => b.onclick = () => {
+    const t = b.dataset.rig, i = rigTags.indexOf(t); i < 0 ? rigTags.push(t) : rigTags.splice(i, 1);
+    localStorage.setItem('gx_rig', JSON.stringify(rigTags)); rigUI(); status('Rig: ' + (rigTags.join(' + ') || 'none'));
+  });
+  rigUI();
+
+  // ================= SLATE SYNC =================
+  function slateRow() {
+    const f = last || {}, kmh = (f.v || 0) * 3.6;
+    return { ts: Date.now(), lat: f.lat || 0, lon: f.lon || 0, alt: f.alt == null ? 0 : f.alt, kmh, gx: gNow[0] || 0, gy: gNow[1] || 0,
+             roll, pitch, vg: vPeak, steps, mode: S.mode, rpm: obdLive() ? obd.rpm : null, cool: obdLive() ? obd.cool : null, rig: rigTags.join('|') };
+  }
+  $('slateBtn').onclick = () => {
+    audioOn();
+    try {   // sharp 1 kHz chirp, 90 ms, hard attack — easy to spot on any external audio waveform
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime;
+      o.type = 'square'; o.frequency.value = 1000; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.003);
+      g.gain.setValueAtTime(0.9, t0 + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + 0.1);
+    } catch (e) {}
+    const r = slateRow(); slates.push(r); localStorage.setItem('gx_slates', JSON.stringify(slates.slice(-200)));
+    const fx = $('slateFx'); let n = 0;   // 3 frames: white, gold, white
+    const step = () => { if (n < 3) { fx.style.display = 'block'; fx.style.background = n === 1 ? '#FFC800' : '#FFFFFF'; n++; requestAnimationFrame(step); } else fx.style.display = 'none'; };
+    requestAnimationFrame(step);
+    status('🎬 SLATE #' + slates.length + ' @ ' + new Date(r.ts).toISOString().slice(11, 23) + ' — logged in CSV (event=SLATE).');
+  };
+  $('clr').addEventListener('click', () => { if (!pts.length) { slates.length = 0; localStorage.removeItem('gx_slates'); kfs.length = 0; } });
+
+  // ================= CAM SCAN (rear camera 320×180) =================
+  const camV = $('camV'), camC = $('camC'), camX = camC.getContext('2d', { willReadFrequently: true });
+  const CW = 320, CH = 180, FOCAL = 260, LAMP_SEP = 1.5, CAM_H = 1.2;   // px focal for ~63° HFOV; tail-lamp spacing m; mount height m
+  let camOn = false, camStream = null, camT = 0, kfT = 0, kfPrev = null, camWarnT = 0;
+  function camStop() {
+    camOn = false; if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null;
+    $('camBox').classList.remove('on'); $('camBtn').classList.remove('on'); status('CAM SCAN off · ' + kfs.length + ' keyframes held.');
+  }
+  async function camStart() {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 15, max: 20 } } });
+      camV.srcObject = camStream; await camV.play(); camOn = true;
+      $('camBox').classList.add('on'); $('camBtn').classList.add('on'); status('CAM SCAN live — point the rear camera through the windscreen.');
+      requestAnimationFrame(camLoop);
+    } catch (e) { status('CAM SCAN: camera unavailable (' + (e.name || e) + ').'); }
+  }
+  $('camBtn').onclick = () => camOn ? camStop() : camStart();
+  // brake / tail-light blobs: column histogram of strong red pixels in the centre band
+  function camAnalyse(d) {
+    const hy = Math.round(CH * 0.42), cols = new Uint16Array(CW);
+    let red = 0, bright = 0;
+    for (let y = hy - 20; y < CH - 30; y += 2) for (let x = 60; x < CW - 60; x += 2) {
+      const i = (y * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      if (r > 140 && r > g * 1.9 && r > b * 1.7) { cols[x]++; red++; if (r > 220) bright++; }
+    }
+    const blobs = []; let s = -1;   // contiguous red columns → blobs
+    for (let x = 0; x < CW; x++) { if (cols[x] > 1 && s < 0) s = x; else if (cols[x] <= 1 && s >= 0) { if (x - s >= 2) blobs.push((s + x) / 2); s = -1; } }
+    let lead = null;
+    if (blobs.length >= 2) {   // widest symmetric pair around centre = lead vehicle's lamps
+      let best = 0;
+      for (let a = 0; a < blobs.length; a++) for (let b = a + 1; b < blobs.length; b++) {
+        const sep = blobs[b] - blobs[a], mid = (blobs[a] + blobs[b]) / 2;
+        if (sep > 8 && sep < 200 && Math.abs(mid - CW / 2) < 70 && sep > best) best = sep;
+      }
+      if (best) lead = LAMP_SEP * FOCAL / best;
+    }
+    // road width: grey, low-saturation span on a row 70% down, projected to ground with flat-road pinhole model
+    const ry = Math.round(CH * 0.78), rowZ = CAM_H * FOCAL / Math.max(1, ry - hy);
+    const isRoad = x => { const i = (ry * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx - mn < 28 && mx > 40 && mx < 200; };
+    let L = CW / 2, Rr = CW / 2;
+    while (L > 0 && isRoad(L - 1)) L--; while (Rr < CW - 1 && isRoad(Rr + 1)) Rr++;
+    const roadW = (Rr - L) * rowZ / FOCAL;
+    // roadside props: green-dominant edge strips = trees, grey high-contrast vertical strips = walls
+    const side = (x0, x1) => {
+      let gr = 0, gy = 0, edge = 0, n = 0;
+      for (let y = hy - 40; y < hy + 30; y += 3) for (let x = x0; x < x1; x += 3) {
+        const i = (y * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2]; n++;
+        if (g > r * 1.15 && g > b * 1.1) gr++; else if (Math.max(r, g, b) - Math.min(r, g, b) < 25) gy++;
+        if (x + 3 < x1) { const j = i + 12; edge += Math.abs(d[j] - r) > 40 ? 1 : 0; }
+      }
+      return gr / n > 0.35 ? 'tree' : (gy / n > 0.5 && edge / n > 0.12) ? 'wall' : null;
+    };
+    return { lead, brake: bright > 18, red, roadW: clamp(roadW, 0, 30), edgeL: +(L / CW).toFixed(3), edgeR: +(Rr / CW).toFixed(3), propL: side(0, 50), propR: side(CW - 50, CW), hy, ry, L, Rr };
+  }
+  function camLoop(now) {
+    if (!camOn) return;
+    requestAnimationFrame(camLoop);
+    if (now - camT < 120) return; camT = now;   // ~8 Hz analysis keeps 3D map + recording smooth
+    camX.drawImage(camV, 0, 0, CW, CH);
+    const a = camAnalyse(camX.getImageData(0, 0, CW, CH).data), v = last ? last.v || 0 : 0;
+    camX.strokeStyle = '#FFC800'; camX.lineWidth = 1; camX.beginPath(); camX.moveTo(a.L, a.ry); camX.lineTo(a.Rr, a.ry); camX.stroke();
+    camX.strokeStyle = 'rgba(255,255,255,.3)'; camX.beginPath(); camX.moveTo(0, a.hy); camX.lineTo(CW, a.hy); camX.stroke();
+    const gap = a.lead && v > 3 ? a.lead / v : null, warn = gap != null && (gap < 2 || (a.brake && gap < 3));
+    const tag = $('camTag');
+    tag.textContent = 'ROAD ≈' + a.roadW.toFixed(1) + ' m' + (a.lead ? ' · LEAD ' + a.lead.toFixed(0) + ' m' + (gap ? ' · ' + gap.toFixed(1) + ' s' : '') : '') +
+                      (a.brake ? ' · BRAKE LIGHTS' : '') + (a.propL ? ' · L:' + a.propL.toUpperCase() : '') + (a.propR ? ' · R:' + a.propR.toUpperCase() : '') + ' · KF ' + kfs.length;
+    tag.classList.toggle('warn', warn);
+    if (warn && now - camWarnT > 2500) {
+      camWarnT = now; status('⚠ FOLLOWING DISTANCE ' + gap.toFixed(1) + ' s' + (a.brake ? ' — BRAKE LIGHTS AHEAD' : '') + ' — back off.');
+      try { audioOn(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 1800; g.gain.value = 0.3; o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.12); } catch (e) {}
+    }
+    if (now - kfT >= 1000 && last && last.lat) {   // 1 Hz keyframes for PC 3D corridor reconstruction
+      kfT = now;
+      let hdg = null; if (kfPrev && metres(kfPrev, last) > 2) hdg = (Math.atan2((last.lon - kfPrev.lon) * Math.cos(last.lat * rad), last.lat - kfPrev.lat) / rad + 360) % 360;
+      kfPrev = { lat: last.lat, lon: last.lon };
+      const k = { t: new Date().toISOString(), lat: +last.lat.toFixed(7), lon: +last.lon.toFixed(7), alt: last.alt == null ? null : +last.alt.toFixed(1),
+                  kmh: +(v * 3.6).toFixed(1), hdg: hdg == null ? null : +hdg.toFixed(1), road_w_m: +a.roadW.toFixed(2), edge_l: a.edgeL, edge_r: a.edgeR,
+                  lead_m: a.lead ? +a.lead.toFixed(1) : null, brake: a.brake, prop_l: a.propL, prop_r: a.propR, rec: !!S.rec };
+      if (kfs.length % 5 === 0) { try { k.jpg = camC.toDataURL('image/jpeg', 0.5); } catch (e) {} }
+      kfs.push(k); if (kfs.length > 7200) kfs.shift();
+    }
+  }
+  $('kfBtn').onclick = () => {
+    if (!kfs.length) return status('No CAM SCAN keyframes yet — enable CAM SCAN while driving.');
+    save('export_keyframes.json', JSON.stringify({ v: 1, creator: 'Germanese Apex Mobile (@THEGERMANESECPT)', session: $('name').value || '', rig: rigTags,
+      camera: { w: CW, h: CH, focal_px: FOCAL, mount_h_m: CAM_H }, slates: slates.map(s => new Date(s.ts).toISOString()), keyframes: kfs }), 'application/json');
+  };
+
   requestAnimationFrame(loop);
 })();
 </script>
