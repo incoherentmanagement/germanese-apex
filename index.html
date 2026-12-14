@@ -334,6 +334,8 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
        background:radial-gradient(ellipse at 50% 36%, #18202b 0, #07090D 64%), #07090D; transition:opacity .8s ease, filter .8s ease; }
 #ign.chk > * { opacity:0; }
 #ign.out { opacity:0; filter:blur(6px) brightness(1.7); pointer-events:none; }
+#ign.out *, #ign.gone, #ign.gone * { pointer-events:none !important; }
+#ign.gone { display:none !important; }
 .igEm { cursor:pointer; user-select:none; -webkit-user-select:none; text-align:center; }
 .igEm b { display:block; color:var(--gd); letter-spacing:.24em; font-size:21px; transition:text-shadow .4s; }
 .igEm small { color:var(--wh); letter-spacing:.38em; font-size:10px; }
@@ -816,8 +818,10 @@ const _ADMIN_PASS  = '9482';
 
   function openApp(animate) {
     root.classList.remove('gx-locked');
-    if (!animate) { ov.remove(); return; }
-    ov.classList.add('out'); setTimeout(() => ov.remove(), 850);
+    const kill = () => { ov.classList.add('gone'); ov.style.display = 'none'; ov.style.pointerEvents = 'none'; ov.remove(); };
+    ov.style.pointerEvents = 'none';   // never let the fading gate swallow taps
+    if (!animate) { kill(); return; }
+    ov.classList.add('out'); setTimeout(kill, 850);
   }
   async function ignite(r) {
     busy = true; go.disabled = true; inp.disabled = true;
@@ -2275,32 +2279,32 @@ const _ADMIN_PASS  = '9482';
   // Peer IDs from the CREW LINK room: h = sha256('germanese-cam|' + ROOM)[:24 hex]; phone = gapex-cam-<h>, PC viewer = gapex-pip-<h>.
   const PEERJS_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
   const CAM_MEDIA = { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15 } }, audio: false };
-  let camOn = false, camStream = null, camPeer = null, camCall = null, camDialTmr = null, camPc = false;
-  async function camIds(room) {
+  let strmOn = false, strmStream = null, strmPeer = null, strmCall = null, strmDialTmr = null, strmPc = false;
+  async function strmIds(room) {
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('germanese-cam|' + room)));
     const x = Array.from(h, b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
     return { me: 'gapex-cam-' + x, pc: 'gapex-pip-' + x };
   }
-  function camUI() {
+  function strmUI() {
     const b = $('streamCamBtn'), g = $('camLiveBadge'); if (!b || !g) return;
-    b.classList.toggle('on', camOn); b.textContent = camOn ? 'STREAM CAM ■' : 'STREAM CAM';
-    g.classList.toggle('on', camOn); g.classList.toggle('wait', camOn && !camPc);
-    g.textContent = camOn ? 'CAM LIVE • NO MIC' : '';
-    g.title = camOn ? (camPc ? 'Streaming to DASHCAM PiP on the PC' : 'Camera live — waiting for DASHCAM PiP on the PC') : '';
+    b.classList.toggle('on', strmOn); b.textContent = strmOn ? 'STREAM CAM ■' : 'STREAM CAM';
+    g.classList.toggle('on', strmOn); g.classList.toggle('wait', strmOn && !strmPc);
+    g.textContent = strmOn ? 'CAM LIVE • NO MIC' : '';
+    g.title = strmOn ? (strmPc ? 'Streaming to DASHCAM PiP on the PC' : 'Camera live — waiting for DASHCAM PiP on the PC') : '';
   }
-  function camAttach(c) {
-    if (camCall && camCall !== c) try { camCall.close(); } catch (e) {}
-    camCall = c;
+  function strmAttach(c) {
+    if (strmCall && strmCall !== c) try { strmCall.close(); } catch (e) {}
+    strmCall = c;
     c.on('stream', () => {});                                   // the PC viewer is receive-only; nothing is played here
-    const up = () => { if (camCall === c) { camPc = true; camUI(); status('STREAM CAM · PC viewer connected · video only, no mic'); } };
-    const down = () => { if (camCall === c) { camCall = null; camPc = false; camUI(); } };
+    const up = () => { if (strmCall === c) { strmPc = true; strmUI(); status('STREAM CAM · PC viewer connected · video only, no mic'); } };
+    const down = () => { if (strmCall === c) { strmCall = null; strmPc = false; strmUI(); } };
     c.on('close', down); c.on('error', down);
     const pc = c.peerConnection;
     if (pc) pc.addEventListener('connectionstatechange', () => {
       if (pc.connectionState === 'connected') up(); else if (/failed|disconnected|closed/.test(pc.connectionState)) down();
     }); else up();
   }
-  async function camStart() {
+  async function strmStart() {
     const room = ($('room').value || X.room || '').trim().toUpperCase();
     if (room.length < 6) {
       crewOpen = true; $('crewP').classList.add('on'); lastListHtml = ''; crewUI();
@@ -2308,36 +2312,36 @@ const _ADMIN_PASS  = '9482';
     }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.crypto && crypto.subtle))
       return status('STREAM CAM needs an https:// page with camera access.');
-    try { camStream = await navigator.mediaDevices.getUserMedia(CAM_MEDIA); }
-    catch (e) { camStream = null; return status('STREAM CAM · camera unavailable: ' + (e && e.name || e)); }
-    camStream.getAudioTracks().forEach(t => { t.stop(); camStream.removeTrack(t); });   // never any audio
+    try { strmStream = await navigator.mediaDevices.getUserMedia(CAM_MEDIA); }
+    catch (e) { strmStream = null; return status('STREAM CAM · camera unavailable: ' + (e && e.name || e)); }
+    strmStream.getAudioTracks().forEach(t => { t.stop(); strmStream.removeTrack(t); });   // never any audio
     try { if (!window.Peer) await loadJS(PEERJS_SRC); } catch (e) {}
-    if (!window.Peer) { camStop(); return status('STREAM CAM · PeerJS failed to load — needs mobile data.'); }
-    const ids = await camIds(room);
-    camOn = true; camPc = false; camUI();
-    const peer = camPeer = new Peer(ids.me);
+    if (!window.Peer) { strmStop(); return status('STREAM CAM · PeerJS failed to load — needs mobile data.'); }
+    const ids = await strmIds(room);
+    strmOn = true; strmPc = false; strmUI();
+    const peer = strmPeer = new Peer(ids.me);
     const dial = () => {
-      if (!camOn || camPeer !== peer || !peer.open || camCall) return;
-      try { camAttach(peer.call(ids.pc, camStream)); } catch (e) {}
+      if (!strmOn || strmPeer !== peer || !peer.open || strmCall) return;
+      try { strmAttach(peer.call(ids.pc, strmStream)); } catch (e) {}
     };
     peer.on('open', () => { status('STREAM CAM · live in room ' + room + ' · video only, no mic · waiting for DASHCAM PiP'); dial(); });
-    peer.on('call', c => { c.answer(camStream); camAttach(c); });   // viewer may also dial us
-    peer.on('disconnected', () => { if (camPeer === peer && camOn) try { peer.reconnect(); } catch (e) {} });
+    peer.on('call', c => { c.answer(strmStream); strmAttach(c); });   // viewer may also dial us
+    peer.on('disconnected', () => { if (strmPeer === peer && strmOn) try { peer.reconnect(); } catch (e) {} });
     peer.on('error', e => {
-      if (camPeer !== peer) return;
-      if (e.type === 'peer-unavailable') { camCall = null; camPc = false; camUI(); return; }   // PC PiP not open yet — keep dialling
-      if (e.type === 'unavailable-id') { camStop('STREAM CAM · another phone is already streaming in this room.'); return; }
+      if (strmPeer !== peer) return;
+      if (e.type === 'peer-unavailable') { strmCall = null; strmPc = false; strmUI(); return; }   // PC PiP not open yet — keep dialling
+      if (e.type === 'unavailable-id') { strmStop('STREAM CAM · another phone is already streaming in this room.'); return; }
       status('STREAM CAM · ' + (e.type || e));
     });
-    clearInterval(camDialTmr); camDialTmr = setInterval(dial, 4000);
+    clearInterval(strmDialTmr); strmDialTmr = setInterval(dial, 4000);
   }
-  function camStop(why) {
-    camOn = false; camPc = false; clearInterval(camDialTmr); camDialTmr = null;
-    const c = camCall, p = camPeer; camCall = camPeer = null;
+  function strmStop(why) {
+    strmOn = false; strmPc = false; clearInterval(strmDialTmr); strmDialTmr = null;
+    const c = strmCall, p = strmPeer; strmCall = strmPeer = null;
     try { if (c) c.close(); } catch (e) {}
     try { if (p) p.destroy(); } catch (e) {}
-    if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null;
-    camUI(); status(why || 'STREAM CAM stopped. Camera off.');
+    if (strmStream) strmStream.getTracks().forEach(t => t.stop()); strmStream = null;
+    strmUI(); status(why || 'STREAM CAM stopped. Camera off.');
   }
   async function beacon(force) {
     if (liveOn || !mq || !mqOk || !last || !crewKey) return;   // the LIVE TO PC stream already carries the beacon
@@ -3343,7 +3347,7 @@ const _ADMIN_PASS  = '9482';
   $('navX').onclick = clearDest;
   $('crewBtn').onclick = () => { crewOpen = !crewOpen; $('crewP').classList.toggle('on', crewOpen); lastListHtml = ''; crewUI(); };
   $('crewGo').onclick = () => mq ? crewDisconnect() : crewConnect();
-  $('streamCamBtn').onclick = () => camOn ? camStop() : camStart();
+  $('streamCamBtn').onclick = () => strmOn ? strmStop() : strmStart();
   $('liveBtn').onclick = async () => {
     if (liveOn) return liveStop();
     if (!mq && $('room').value.trim().length >= 6 && $('callsign').value.trim()) await crewConnect();
