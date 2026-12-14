@@ -279,7 +279,14 @@
   #camTag { position:absolute; left:6px; bottom:4px; font:700 11px sans-serif; color:var(--gd); text-shadow:0 0 3px #000; }
   #camTag.warn { color:#E10600; }
   /* ---- ROUTE VIEWER (recorded sessions / imports — fully separate from the live nav map) ---- */
-  #rv { position:fixed; inset:0; z-index:100000; display:none; flex-direction:column; gap:6px; background:#07090D; color:var(--tx);
+  .chip.live2pc.on { color:#000 !important; background:#2BFF88 !important; border-color:#2BFF88 !important; }
+  #liveBadge { display:none; align-items:center; gap:6px; padding:0 10px; min-height:26px; border:1px solid #2BFF88; color:#2BFF88; background:rgba(43,255,136,.08);
+               font:700 10px sans-serif; letter-spacing:.14em; border-radius:999px; white-space:nowrap; }
+  #liveBadge.on { display:inline-flex; }
+  #liveBadge.warn { color:#FFC800; border-color:#FFC800; background:rgba(255,200,0,.08); }
+  #liveBadge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; box-shadow:0 0 8px currentColor; animation:livePulse 1s ease-in-out infinite; }
+  @keyframes livePulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(.6); } }
+  #rv { position:fixed; inset:0; z-index:100000; display:none; flex-direction:column; gap:6px; background:#0C0508; color:var(--tx);
         padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px); }
   #rv.on { display:flex; }
   .rvTop { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -287,9 +294,13 @@
   .rvTop small { display:block; color:var(--tx); font-size:9px; letter-spacing:.24em; margin-top:2px; }
   .rvRow { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   #rvSrc { flex:1; min-width:0; height:34px; background:var(--pan); color:var(--wh); border:1px solid var(--line); font:inherit; font-size:11px; border-radius:0; }
-  #rvImp { position:relative; display:inline-flex; align-items:center; cursor:pointer; overflow:hidden; }
-  #rvFile { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
-  .rvWrap { position:relative; flex:1; min-height:200px; border:1px solid var(--line); overflow:hidden; }
+  #rvImp, #rvGhostL { position:relative; display:inline-flex; align-items:center; cursor:pointer; overflow:hidden; }
+  #rvFile, #rvGhost { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  #rvGhostL.on { color:#000 !important; background:#FF5BD6 !important; border-color:#FF5BD6 !important; }
+  .rvWrap { position:relative; flex:1; min-height:200px; border:1px solid rgba(225,6,40,.45); overflow:hidden; background:#0C0508; box-shadow:inset 0 0 40px rgba(225,6,40,.12); }
+  .rvPlay.on { color:#000 !important; background:#2BFF88 !important; border-color:#2BFF88 !important; }
+  #rvDelta { margin-left:auto; font:700 13px ui-monospace, Consolas, monospace; color:var(--tx); font-variant-numeric:tabular-nums; letter-spacing:.04em; }
+  #rvDelta.ahead { color:#2BFF88; } #rvDelta.behind { color:#ff3b30; }
   #rvC { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
   #rvHud { position:absolute; left:6px; top:4px; right:40px; font:700 10px sans-serif; color:var(--tx); letter-spacing:.08em; pointer-events:none; text-shadow:0 0 3px #000; }
   .rvPill { border-radius:999px !important; }
@@ -441,13 +452,14 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
   <button class="chip" id="camBtn">CAM SCAN</button>
   <button class="chip" id="kfBtn">KEYFRAMES ⤓</button>
   <button class="chip" id="rvBtn">ROUTE VIEWER</button>
+  <button class="chip live2pc" id="liveBtn">LIVE TO PC</button><span id="liveBadge" aria-live="polite"></span>
   <button class="chip" data-rig="WINDSCREEN">WINDSCREEN</button><button class="chip" data-rig="BUMPER MIC">BUMPER MIC</button><button class="chip" data-rig="CHASE DRONE">CHASE DRONE</button><button class="chip" data-rig="POV">POV</button>
 </div>
 <div id="camBox"><canvas id="camC" width="320" height="180"></canvas><span id="camTag">CAM SCAN · --</span></div>
 <video id="camV" playsinline muted style="display:none"></video>
 <div id="rv" role="dialog" aria-modal="true" aria-label="Recorded route viewer">
   <div class="rvTop">
-    <b>ROUTE VIEWER<small>RECORDED TRAILS · OFFLINE · NOT LIVE GPS</small></b>
+    <b>ROUTE VIEWER<small>REAL ROAD // GPS · HOLO REPLAY · NOT LIVE GPS</small></b>
     <button class="chip" id="rvClose">CLOSE ✕</button>
   </div>
   <div class="rvRow">
@@ -456,14 +468,21 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
   </div>
   <div class="rvWrap"><canvas id="rvC"></canvas><div id="rvHud"></div></div>
   <div class="rvRow">
-    <div class="seg"><button class="chip on" data-rvc="speed">SPEED</button><button class="chip" data-rvc="g">G-FORCE</button><button class="chip" data-rvc="elev">ELEV</button></div>
-    <button class="chip rvPill" id="rvExag">ALTITUDE: 1:1</button>
-    <button class="chip on" id="rv3d">3D</button>
+    <div class="seg"><button class="chip on" data-rvv="holo">3D HOLO</button><button class="chip" data-rvv="chase">CHASE CAM</button><button class="chip" data-rvv="2d">2D TOP</button></div>
+    <button class="chip rvPill" id="rvExag">ELEV: 1:1</button>
     <button class="chip" id="rvReset">RESET</button>
   </div>
   <input type="range" id="rvScrub" min="0" max="0" value="0" step="1" aria-label="Scrub along route">
+  <div class="rvRow">
+    <button class="chip rvPlay" id="rvPlay">▶ PLAY</button>
+    <button class="chip" id="rvRate">×1</button>
+    <button class="chip" id="rvStop">■ STOP</button>
+    <label class="chip" id="rvGhostL">LOAD GHOST (.CSV)<input type="file" id="rvGhost" accept=".csv,.gpx"></label>
+    <button class="chip" id="rvGhostX" style="display:none" aria-label="Remove ghost">✕</button>
+    <span id="rvDelta">Δ --</span>
+  </div>
   <div id="rvRead">—</div>
-  <div id="rvMsg">Select a saved session or import a .CSV / .GPX export. 1 finger pan · pinch zoom · twist rotate · 2-finger drag tilt · tap route to inspect.</div>
+  <div id="rvMsg">Select a saved session or import a .CSV / .GPX export. 1 finger pan · pinch zoom · twist yaw · 2-finger drag tilt · tap route to seek · double-tap re-centre on car.</div>
 </div>
 <div id="slateFx"></div>
 
@@ -2188,8 +2207,53 @@ const _ADMIN_PASS  = '9482';
     for (const k in crew) delete crew[k];
     crewSel = null; glCrew(); liveGPS(); crewMsg('Crew link closed. Your location is no longer shared.'); crewUI();
   }
+  // ================= LIVE TO PC · 10 Hz encrypted uplink (same CREW LINK room → GermaneseApex.py / explorer_map.py) =================
+  const LIVE_HZ = 10;
+  let liveOn = false, liveTmr = null, liveBusy = false, liveSeq = 0, liveCnt = 0, liveRate = 0, liveRateT = 0;
+  function gearEst(rpm, kmh) {   // rough gear from km/h per 1000 rpm (only when OBD rpm is live)
+    if (kmh == null || kmh < 4) return 0; if (!rpm || rpm < 700) return null;
+    const r = kmh / rpm * 1000, T = [8, 14, 21, 28, 35, 42]; let gi = 0;
+    T.forEach((t, i) => { if (Math.abs(Math.log(r / t)) < Math.abs(Math.log(r / T[gi]))) gi = i; });
+    return gi + 1;
+  }
+  function livePkt() {   // dead-reckons between ~1 Hz GPS fixes so the PC map glides at 10 Hz
+    const h = myHdg(), v = last.v || 0, dt = clamp((performance.now() - last.rt) / 1000, 0, 1.5);
+    let lat = last.lat, lon = last.lon;
+    if (h != null && v > 1.5) { const d = v * dt, hr = h * rad; lat += d * Math.cos(hr) / 111320; lon += d * Math.sin(hr) / (111320 * Math.cos(last.lat * rad)); }
+    const kmh = v * 3.6, rpm = obdLive() && obd.rpm != null ? Math.round(obd.rpm) : null, hd = h == null ? null : Math.round(h * 10) / 10;
+    return { id: crewId, cs: X.cs, callsign: X.cs, live: 1, hz: LIVE_HZ, seq: ++liveSeq, t: Date.now(),
+             lat: +lat.toFixed(7), lon: +lon.toFixed(7), alt: last.alt == null ? null : +last.alt.toFixed(1),
+             speed: +kmh.toFixed(1), spd: +v.toFixed(2), heading: hd, hdg: hd == null ? null : Math.round(hd),
+             lat_g: +(gNow[0] || 0).toFixed(3), lon_g: +(gNow[1] || 0).toFixed(3), rpm, gear: gearEst(rpm, kmh),
+             mode: S.mode, acc: Math.round(last.acc || 0) };
+  }
+  async function liveTick() {
+    if (!liveOn) return;
+    if (!mq) return liveStop('CREW LINK closed — LIVE TO PC stopped.');
+    const now = performance.now();
+    if (now - liveRateT >= 1000) { liveRate = Math.round(liveCnt * 1000 / (now - liveRateT)); liveCnt = 0; liveRateT = now; liveUI(); }
+    if (!mqOk || !last || !crewKey || liveBusy) return;
+    liveBusy = true;
+    try { mq.publish(crewTopic + '/' + crewId, await seal(livePkt()), { qos: 0 }); liveCnt++; } catch (e) {}
+    liveBusy = false;
+  }
+  function liveStart() {
+    liveOn = true; liveSeq = 0; liveCnt = 0; liveRate = 0; liveRateT = performance.now();
+    clearInterval(liveTmr); liveTmr = setInterval(liveTick, 1000 / LIVE_HZ); liveUI();
+    status('LIVE TO PC · streaming ' + LIVE_HZ + ' Hz to room ' + X.room + ' · AES-256-GCM');
+  }
+  function liveStop(why) {
+    liveOn = false; clearInterval(liveTmr); liveTmr = null; liveUI();
+    status(why || 'LIVE TO PC stopped.'); if (mq && mqOk) beacon(true);
+  }
+  function liveUI() {
+    const b = $('liveBtn'), g = $('liveBadge'); if (!b || !g) return;
+    b.classList.toggle('on', liveOn); b.textContent = liveOn ? 'LIVE TO PC ■' : 'LIVE TO PC';
+    g.classList.toggle('on', liveOn); g.classList.toggle('warn', liveOn && !(mqOk && last));
+    g.textContent = !liveOn ? '' : !mqOk ? 'PC LINK • RECONNECTING' : !last ? 'PC LINK • NO GPS FIX' : 'PC LINKED • ' + (liveRate || LIVE_HZ) + 'Hz';
+  }
   async function beacon(force) {
-    if (!mq || !mqOk || !last || !crewKey) return;
+    if (liveOn || !mq || !mqOk || !last || !crewKey) return;   // the 10 Hz LIVE TO PC stream already carries the beacon
     const now = Date.now(); if (!force && now - beaconT < (last.v > 2 ? 2000 : 4000)) return;
     beaconT = now;
     const h = myHdg();
@@ -3192,6 +3256,16 @@ const _ADMIN_PASS  = '9482';
   $('navX').onclick = clearDest;
   $('crewBtn').onclick = () => { crewOpen = !crewOpen; $('crewP').classList.toggle('on', crewOpen); lastListHtml = ''; crewUI(); };
   $('crewGo').onclick = () => mq ? crewDisconnect() : crewConnect();
+  $('liveBtn').onclick = async () => {
+    if (liveOn) return liveStop();
+    if (!mq && $('room').value.trim().length >= 6 && $('callsign').value.trim()) await crewConnect();
+    if (!mq) {
+      crewOpen = true; $('crewP').classList.add('on'); lastListHtml = ''; crewUI();
+      crewMsg('LIVE TO PC: enter the SAME room code as GermaneseApex.py on your PC + a callsign, then CONNECT.');
+      return status('LIVE TO PC needs CREW LINK — enter the PC room code.');
+    }
+    liveStart();
+  };
   $('crewList').onclick = e => { const b = e.target.closest('button[data-id]'); if (b && crew[b.dataset.id]) { crewSel = b.dataset.id; crewUI(); glCrew(); } };
   $('fRoute').onclick = () => { const f = crewSel && crew[crewSel]; if (f) setDest(f.lat, f.lon, f.cs); else crewMsg('Select a crew member first.'); };
   $('fCenter').onclick = () => {
@@ -3367,17 +3441,22 @@ const _ADMIN_PASS  = '9482';
 
 </script>
 <script>
-/* ===== ROUTE VIEWER — recorded sessions / CSV / GPX on an unlocked 3D/2D canvas (never touches the live nav map) ===== */
+/* ===== ROUTE VIEWER — PC Window 3 (REAL ROAD // GPS) holographic replay: sessions / CSV / GPX + ghost race (never touches the live nav map) ===== */
 (() => {
   const $ = id => document.getElementById(id);
-  const KEY = 'germanese_apex_route_v2', ARC = 'gx_route_archive_v1', rad = Math.PI / 180, R = 6371008.8, PH = 58, RAMP = 24;
+  const KEY = 'germanese_apex_route_v2', ARC = 'gx_route_archive_v1', rad = Math.PI / 180, R = 6371008.8, PH = 58;
+  const VOID = '#0C0508', C_SPD = '#FFD54F', C_CRN = '#FF7043', C_BRK = '#29B6F6', P_MIN = 12 * rad, P_MAX = 85 * rad;
+  const VIEW = { holo: { pitch: 55 * rad, D: 1.25 }, chase: { pitch: 22 * rad, D: 0.16 }, '2d': { pitch: 90 * rad, D: 1.25 } };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const rv = $('rv'), cv = $('rvC'), cx = cv.getContext('2d');
-  const V = { pts: [], S: [], st: null, name: '', col: 'speed', exag: 1, d3: true, yaw: 0, pitch: 55 * rad, s: 1, ox: 0, oy: 0, idx: 0, W: 1, H: 1, dpr: 1, rq: false };
+  const V = { pts: [], st: null, o: null, name: '', exag: 1, view: 'holo', yaw: 0, yawT: 0, pitch: VIEW.holo.pitch, pitchT: VIEW.holo.pitch, D: 1.25, DT: 1.25,
+              panX: 0, panY: 0, chYaw: 0, tg: null, t: 0, play: false, rate: 1, lastTs: 0, lastI: -1, raf: 0, S: [],
+              gh: null, gRaw: null, gName: '', gi: 0, dT: 0, W: 1, H: 1, dpr: 1 };
   const msg = t => { $('rvMsg').textContent = t; };
-  const rampCol = i => 'hsl(' + Math.round(220 - 220 * i / (RAMP - 1)) + ',100%,55%)';
-  const nice = m => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(m, 1e-3)))), f = m / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
+  const nice = m => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(m, 1e-6)))), f = m / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
+  const fmtT = s => { s = Math.max(0, s); const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0'); };
 
   // ---------- sources ----------
   let SRC = [];
@@ -3390,24 +3469,24 @@ const _ADMIN_PASS  = '9482';
     const o0 = document.createElement('option'); o0.value = ''; o0.textContent = SRC.length ? '— SAVED SESSIONS (' + SRC.length + ') —' : '— NO SAVED SESSIONS — IMPORT A FILE —'; sel.appendChild(o0);
     SRC.forEach((x, i) => { const o = document.createElement('option'); o.value = i; o.textContent = x.label; sel.appendChild(o); });
   }
-  const fromStored = s => s.pts.map(a => ({ t: a[0], lat: a[1], lon: a[2], alt: a[3], kmh: a[4], g: a[5] == null && a[6] == null ? null : Math.hypot(a[5] || 0, a[6] || 0) }));
+  const fromStored = s => s.pts.map(a => ({ t: a[0], lat: a[1], lon: a[2], alt: a[3], kmh: a[4], gx: a[5] == null ? null : +a[5], gy: a[6] == null ? null : +a[6] }));
   function parseCSV(txt) {
     const L = txt.split(/\r?\n/).filter(l => l.trim()); if (L.length < 2) return [];
     const dl = (L[0].match(/;/g) || []).length > (L[0].match(/,/g) || []).length ? ';' : L[0].includes('\t') && !L[0].includes(',') ? '\t' : ',';
     const sp = l => l.split(dl).map(c => c.trim().replace(/^"|"$/g, ''));
     const H = sp(L[0]).map(h => h.toLowerCase()), f = (...n) => H.findIndex(h => n.includes(h));
     const iLat = f('lat', 'latitude'), iLon = f('lon', 'lng', 'long', 'longitude'), iAlt = f('alt_m', 'alt', 'altitude', 'altitude_m', 'ele', 'elevation'),
-          iKmh = f('speed_kmh', 'kmh', 'speed_km/h', 'speed (km/h)'), iMs = f('speed', 'speed_ms', 'speed_m/s'), iGx = f('gx'), iGy = f('gy'),
-          iT = f('timestamp', 'time', 'datetime', 'date'), iEv = f('event');
+          iKmh = f('speed_kmh', 'kmh', 'speed_km/h', 'speed (km/h)'), iMs = f('speed', 'speed_ms', 'speed_m/s'),
+          iGx = f('gx', 'lat_g', 'g_lat', 'latg'), iGy = f('gy', 'lon_g', 'g_lon', 'long_g'),
+          iT = f('timestamp', 'time', 'datetime', 'date', 't'), iEv = f('event');
     if (iLat < 0 || iLon < 0) throw new Error('CSV needs lat / lon columns');
     const out = [];
     for (let k = 1; k < L.length; k++) {
       const c = sp(L[k]); if (iEv >= 0 && c[iEv]) continue;   // skip SLATE marker rows
       const lat = num(c[iLat]), lon = num(c[iLon]); if (lat == null || lon == null || (lat === 0 && lon === 0)) continue;
-      const gx = iGx >= 0 ? num(c[iGx]) : null, gy = iGy >= 0 ? num(c[iGy]) : null, ms = iMs >= 0 ? num(c[iMs]) : null;
-      const tt = iT >= 0 ? (isFinite(+c[iT]) ? +c[iT] : Date.parse(c[iT])) : NaN;
-      out.push({ t: isFinite(tt) ? tt : null, lat, lon, alt: iAlt >= 0 ? num(c[iAlt]) : null,
-                 kmh: iKmh >= 0 ? num(c[iKmh]) : ms != null ? ms * 3.6 : null, g: gx != null || gy != null ? Math.hypot(gx || 0, gy || 0) : null });
+      const ms = iMs >= 0 ? num(c[iMs]) : null, tt = iT >= 0 ? (isFinite(+c[iT]) && c[iT] !== '' ? +c[iT] : Date.parse(c[iT])) : NaN;
+      out.push({ t: isFinite(tt) ? (tt < 1e11 ? tt * 1000 : tt) : null, lat, lon, alt: iAlt >= 0 ? num(c[iAlt]) : null,
+                 kmh: iKmh >= 0 ? num(c[iKmh]) : ms != null ? ms * 3.6 : null, gx: iGx >= 0 ? num(c[iGx]) : null, gy: iGy >= 0 ? num(c[iGy]) : null });
     }
     return out;
   }
@@ -3417,184 +3496,330 @@ const _ADMIN_PASS  = '9482';
     const tx = (el, n) => { const e = el.getElementsByTagNameNS('*', n)[0] || el.getElementsByTagName(n)[0]; return e ? e.textContent : null; };
     let nodes = [...d.getElementsByTagNameNS('*', 'trkpt')]; if (!nodes.length) nodes = [...d.getElementsByTagNameNS('*', 'rtept')];
     return nodes.map(p => {
-      const sp = num(tx(p, 'speed')), gx = num(tx(p, 'gx')), gy = num(tx(p, 'gy')), t = Date.parse(tx(p, 'time') || '');
+      const sp = num(tx(p, 'speed')), t = Date.parse(tx(p, 'time') || '');
       return { t: isFinite(t) ? t : null, lat: num(p.getAttribute('lat')), lon: num(p.getAttribute('lon')), alt: num(tx(p, 'ele')),
-               kmh: sp != null ? sp * 3.6 : null, g: gx != null || gy != null ? Math.hypot(gx || 0, gy || 0) : null };
+               kmh: sp != null ? sp * 3.6 : null, gx: num(tx(p, 'gx')), gy: num(tx(p, 'gy')) };
     }).filter(p => p.lat != null && p.lon != null);
   }
+  const readFile = async f => { const t = await f.text(); return /\.gpx$/i.test(f.name) || /<gpx[\s>]/i.test(t.slice(0, 2000)) ? parseGPX(t) : parseCSV(t); };
 
-  // ---------- load / normalise ----------
-  function load(arr, name) {
-    arr = arr.filter(p => isFinite(p.lat) && isFinite(p.lon));
-    if (arr.length < 2) return msg('Not enough GPS points in ' + name + '.');
+  // ---------- load / normalise (PC-matched: everything scaled to the route's horizontal span) ----------
+  function clean(arr) {
+    arr = arr.filter(p => isFinite(p.lat) && isFinite(p.lon)).map(p => Object.assign({}, p));
     if (arr.length > 30000) { const k = Math.ceil(arr.length / 30000); arr = arr.filter((p, i) => i % k === 0 || i === arr.length - 1); }
-    const o = arr[0], kx = rad * R * Math.cos(o.lat * rad), ky = rad * R;
-    let la = null, cd = 0, climb = 0, gmax = 0, hasG = false, prev = null;
-    const st = { amin: Infinity, amax: -Infinity, xmin: Infinity, xmax: -Infinity, ymin: Infinity, ymax: -Infinity };
+    return arr;
+  }
+  function prep(arr, o) {   // local metres, distance, replay clock, heading + lateral / longitudinal G (file G wins, else derived)
+    const kx = rad * R * Math.cos(o.lat * rad), ky = rad * R, n = arr.length;
+    let la = null, cd = 0, rt = 0, prev = null;
     for (const p of arr) {
       if (p.alt == null || !isFinite(p.alt)) p.alt = la == null ? 0 : la; la = p.alt;
       p.x = (p.lon - o.lon) * kx; p.y = (p.lat - o.lat) * ky;
+      let dd = 0;
       if (prev) {
-        const dd = Math.hypot(p.x - prev.x, p.y - prev.y); cd += dd; if (p.alt > prev.alt) climb += p.alt - prev.alt;
+        dd = Math.hypot(p.x - prev.x, p.y - prev.y); cd += dd;
         if (p.kmh == null && p.t && prev.t && p.t > prev.t) p.kmh = dd / ((p.t - prev.t) / 1000) * 3.6;
       }
       if (p.kmh == null || !isFinite(p.kmh)) p.kmh = prev ? prev.kmh : 0;
-      p.cd = cd; if (p.g != null) { hasG = true; gmax = Math.max(gmax, p.g); }
-      st.amin = Math.min(st.amin, p.alt); st.amax = Math.max(st.amax, p.alt);
-      st.xmin = Math.min(st.xmin, p.x); st.xmax = Math.max(st.xmax, p.x); st.ymin = Math.min(st.ymin, p.y); st.ymax = Math.max(st.ymax, p.y);
-      prev = p;
+      if (prev) rt += p.t != null && prev.t != null && p.t > prev.t && p.t - prev.t < 60000 ? (p.t - prev.t) / 1000 : dd / Math.max(1, (p.kmh + prev.kmh) / 7.2);
+      p.cd = cd; p.rt = rt; prev = p;
     }
+    const win = i => { let a = i, b = i; while (a > 0 && arr[i].cd - arr[a].cd < 12) a--; while (b < n - 1 && arr[b].cd - arr[i].cd < 12) b++; return [a, b]; };
+    for (let i = 0; i < n; i++) { const [a, b] = win(i); arr[i].hd = Math.atan2(arr[b].x - arr[a].x, arr[b].y - arr[a].y); }
+    for (let i = 0; i < n; i++) {
+      const p = arr[i], [a, b] = win(i), A = arr[a], B = arr[b], ds = Math.max(4, B.cd - A.cd), v = p.kmh / 3.6, va = A.kmh / 3.6, vb = B.kmh / 3.6;
+      p.latG = p.gx != null ? p.gx : clamp(v * v * wrap(B.hd - A.hd) / ds / 9.81, -2.5, 2.5);
+      p.lonG = p.gy != null ? p.gy : clamp((vb * vb - va * va) / (2 * ds) / 9.81, -2.5, 2.5);
+    }
+    return arr;
+  }
+  function load(raw, name) {
+    const arr = clean(raw);
+    if (arr.length < 2) return msg('Not enough GPS points in ' + name + '.');
+    V.o = { lat: arr[0].lat, lon: arr[0].lon }; prep(arr, V.o);
+    const st = { amin: Infinity, amax: -Infinity, xmin: Infinity, xmax: -Infinity, ymin: Infinity, ymax: -Infinity, climb: 0, hasG: false };
+    arr.forEach((p, i) => {
+      st.amin = Math.min(st.amin, p.alt); st.amax = Math.max(st.amax, p.alt); st.xmin = Math.min(st.xmin, p.x); st.xmax = Math.max(st.xmax, p.x);
+      st.ymin = Math.min(st.ymin, p.y); st.ymax = Math.max(st.ymax, p.y); if (i && p.alt > arr[i - 1].alt) st.climb += p.alt - arr[i - 1].alt;
+      if (p.gx != null || p.gy != null) st.hasG = true;
+    });
     const sp = arr.map(p => p.kmh).sort((a, b) => a - b);
-    Object.assign(st, { dist: cd, climb, gmax, hasG, vmax: sp[sp.length - 1], vs: Math.max(5, sp[Math.floor(sp.length * 0.98)]), amid: (st.amin + st.amax) / 2,
-                        cx: (st.xmin + st.xmax) / 2, cy: (st.ymin + st.ymax) / 2 });
-    V.pts = arr; V.st = st; V.name = name; V.idx = 0;
+    Object.assign(st, { span: Math.max(st.xmax - st.xmin, st.ymax - st.ymin, 20), dist: arr[arr.length - 1].cd, dur: arr[arr.length - 1].rt,
+                        vmax: sp[sp.length - 1], vs: Math.max(5, sp[Math.floor(sp.length * 0.98)]) });
+    arr.forEach(p => { p.X = p.x / st.span; p.Y = p.y / st.span; });
+    V.pts = arr; V.st = st; V.name = name; V.t = 0; V.lastI = -1; V.play = false; V.gi = 0;
     const sc = $('rvScrub'); sc.max = arr.length - 1; sc.value = 0;
-    if (V.col === 'g' && !hasG) msg('No G-force data in ' + name + ' — colouring by speed.'); else msg('Loaded ' + name + ' · ' + arr.length + ' points.');
-    resize(); fit(); readout();
+    if (V.gRaw) ghost(V.gRaw, V.gName, true);
+    msg('Loaded ' + name + ' · ' + arr.length + ' points · ' + (st.hasG ? 'recorded G' : 'G derived from GPS') + '.');
+    playUI(); resize(); reset(); readout();
+  }
+  function ghost(raw, name, quiet) {
+    if (!V.st) return msg('Load a main route first, then LOAD GHOST to race it.');
+    const arr = clean(raw); if (arr.length < 2) return msg('Not enough GPS points in ghost ' + name + '.');
+    prep(arr, V.o); arr.forEach(p => { p.X = p.x / V.st.span; p.Y = p.y / V.st.span; });
+    V.gh = arr; V.gRaw = raw; V.gName = name; V.gi = 0; ghostUI();
+    if (!quiet) msg('Ghost ' + name + ' · ' + arr.length + ' pts — press ▶ PLAY to race both beacons.');
+  }
+  function ghostUI() {
+    const on = !!V.gh; $('rvGhostL').classList.toggle('on', on); $('rvGhostX').style.display = on ? '' : 'none';
+    $('rvGhostL').firstChild.textContent = on ? 'GHOST · ' + V.gName.slice(0, 14).toUpperCase() : 'LOAD GHOST (.CSV)';
+    if (!on) { $('rvDelta').textContent = 'Δ --'; $('rvDelta').className = ''; }
   }
 
-  // ---------- camera / projection ----------
-  function fit() {
-    const st = V.st; if (!st) return;
-    V.s = Math.min(V.W, V.H - PH) * 0.8 / Math.max(st.xmax - st.xmin, st.ymax - st.ymin, 20);
-    V.ox = 0; V.oy = -PH / 2; V.yaw = 0; V.pitch = V.d3 ? 55 * rad : 0; draw();
+  // ---------- playback clock ----------
+  function carAt(P, t) {
+    const n = P.length; if (t <= P[0].rt) return mk(P, 0, 0); if (t >= P[n - 1].rt) return mk(P, n - 1, 0);
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].rt <= t) lo = m; else hi = m; }
+    return mk(P, lo, (t - P[lo].rt) / Math.max(1e-6, P[hi].rt - P[lo].rt));
   }
-  function proj(x, y, alt) {
-    const st = V.st, X = x - st.cx, Y = y - st.cy, Z = (alt - st.amid) * V.exag;
-    const c = Math.cos(V.yaw), s = Math.sin(V.yaw), xr = X * c - Y * s, yr = X * s + Y * c;
-    return [V.W / 2 + V.ox + xr * V.s, V.H / 2 + V.oy - (yr * Math.cos(V.pitch) + Z * Math.sin(V.pitch)) * V.s];
+  function mk(P, i, f) {
+    const a = P[i], b = P[Math.min(P.length - 1, i + 1)], l = (u, v) => u + (v - u) * f;
+    return { i, X: l(a.X, b.X), Y: l(a.Y, b.Y), alt: l(a.alt, b.alt), hd: a.hd + wrap(b.hd - a.hd) * f, kmh: l(a.kmh, b.kmh), cd: l(a.cd, b.cd),
+             latG: l(a.latG, b.latG), lonG: l(a.lonG, b.lonG) };
+  }
+  const zOf = alt => (alt - V.st.amin) / V.st.span * V.exag;   // (alt - minAlt) normalised to span × exaggeration
+  function deltaAt(car) {   // + = main car is behind the ghost at this point of the road
+    const G = V.gh, n = G.length, a = V.gi ? Math.max(0, V.gi - 60) : 0, b = V.gi ? Math.min(n - 1, V.gi + 600) : n - 1;
+    let bi = 0, bd = Infinity;
+    for (let i = a; i <= b; i++) { const d = (G[i].X - car.X) ** 2 + (G[i].Y - car.Y) ** 2; if (d < bd) { bd = d; bi = i; } }
+    V.gi = Math.max(1, bi);
+    if (Math.sqrt(bd) * V.st.span > 60) return null;
+    const p = G[bi], q = G[Math.min(n - 1, bi + 1)], vx = q.X - p.X, vy = q.Y - p.Y, L = vx * vx + vy * vy;
+    const f = L > 0 ? clamp(((car.X - p.X) * vx + (car.Y - p.Y) * vy) / L, 0, 1) : 0;
+    return V.t - (p.rt + (q.rt - p.rt) * f);
+  }
+
+  // ---------- camera (orbit pivot = active playback car beacon + optional free-pan offset) ----------
+  let cam = null;
+  function setCam(T) {
+    const top = V.view === '2d', p = top ? 90 * rad : V.pitch, vh = V.H - PH;
+    cam = { tx: T.X, ty: T.Y, tz: T.Z, c: Math.cos(V.yaw), s: Math.sin(V.yaw), cp: Math.cos(p), sp: Math.sin(p), D: V.D, top,
+            F: Math.min(V.W, vh) * 0.9, cx: V.W / 2, cy: vh * (V.view === 'chase' ? 0.64 : 0.5), near: V.D * 0.04 };
+  }
+  function P3(X, Y, Z) {
+    const k = cam, rx = X - k.tx, ry = Y - k.ty, rz = Z - k.tz, xr = rx * k.c - ry * k.s, yr = rx * k.s + ry * k.c;
+    const up = yr * k.sp + rz * k.cp, dep = k.top ? k.D : yr * k.cp - rz * k.sp + k.D;
+    return [k.cx + xr * k.F / dep, k.cy - up * k.F / dep, dep];
   }
   function resize() {
     V.dpr = Math.min(3, window.devicePixelRatio || 1); V.W = Math.max(1, cv.clientWidth); V.H = Math.max(1, cv.clientHeight);
-    cv.width = Math.round(V.W * V.dpr); cv.height = Math.round(V.H * V.dpr); draw();
+    cv.width = Math.round(V.W * V.dpr); cv.height = Math.round(V.H * V.dpr);
   }
-  const draw = () => { if (!V.rq) { V.rq = true; requestAnimationFrame(render); } };
-  function val(p) {
-    const st = V.st;
-    if (V.col === 'g' && st.hasG) return (p.g || 0) / Math.max(0.05, st.gmax);
-    if (V.col === 'elev') return (p.alt - st.amin) / Math.max(1, st.amax - st.amin);
-    return p.kmh / st.vs;
+  function reset() {   // RESET / double-tap: re-centre on the car, default orbit for the current view
+    const d = VIEW[V.view]; V.panX = V.panY = 0; V.chYaw = 0; V.pitchT = d.pitch; V.DT = d.D;
+    if (V.view !== 'chase') V.yawT = 0; V.tg = null;
   }
 
   // ---------- render ----------
   function render() {
-    V.rq = false; const W = V.W, H = V.H;
-    cx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); cx.fillStyle = '#05070a'; cx.fillRect(0, 0, W, H);
+    const W = V.W, H = V.H, vh = H - PH;
+    cx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); cx.fillStyle = VOID; cx.fillRect(0, 0, W, H);
     const P = V.pts, n = P.length, st = V.st;
     if (n < 2) { $('rvHud').textContent = 'NO ROUTE LOADED'; return; }
-    // ground grid at the lowest altitude
-    const step = nice(90 / V.s), x0 = Math.floor((st.xmin - step) / step) * step, y0 = Math.floor((st.ymin - step) / step) * step, x1 = st.xmax + step, y1 = st.ymax + step;
-    if ((x1 - x0) / step < 300 && (y1 - y0) / step < 300) {
-      cx.strokeStyle = 'rgba(120,140,170,.13)'; cx.lineWidth = 1; cx.beginPath();
-      for (let x = x0; x <= x1; x += step) { const a = proj(x, y0, st.amin), b = proj(x, y1, st.amin); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
-      for (let y = y0; y <= y1; y += step) { const a = proj(x0, y, st.amin), b = proj(x1, y, st.amin); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
-      cx.stroke();
+    const car = carAt(P, V.t); car.Z = zOf(car.alt);
+    if (V.view === 'chase') V.yawT = car.hd + V.chYaw;
+    V.yaw = wrap(V.yaw + wrap(V.yawT - V.yaw) * 0.18); V.pitch += (V.pitchT - V.pitch) * 0.18; V.D += (V.DT - V.D) * 0.22;
+    const chase = V.view === 'chase', T = { X: car.X + (chase ? 0 : V.panX), Y: car.Y + (chase ? 0 : V.panY), Z: V.view === '2d' ? 0 : car.Z };
+    V.tg = V.tg ? { X: V.tg.X + (T.X - V.tg.X) * 0.3, Y: V.tg.Y + (T.Y - V.tg.Y) * 0.3, Z: V.tg.Z + (T.Z - V.tg.Z) * 0.3 } : T;
+    setCam(V.tg);
+    cx.save(); cx.beginPath(); cx.rect(0, 0, W, vh); cx.clip();
+    const rg = cx.createRadialGradient(W / 2, vh * 0.55, 0, W / 2, vh * 0.55, Math.max(W, vh) * 0.75);
+    rg.addColorStop(0, 'rgba(140,0,24,.20)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = rg; cx.fillRect(0, 0, W, vh);
+    const ok = (a, b) => a[2] > cam.near && b[2] > cam.near;
+
+    // crimson perspective floor grid at minAlt
+    let step = nice(V.D * 0.12 * st.span) / st.span;
+    const m = 0.2, x0 = st.xmin / st.span - m, x1 = st.xmax / st.span + m, y0 = st.ymin / st.span - m, y1 = st.ymax / st.span + m;
+    while ((x1 - x0) / step > 80 || (y1 - y0) / step > 80) step *= 2;
+    const gx0 = Math.floor(x0 / step), gx1 = Math.ceil(x1 / step), gy0 = Math.floor(y0 / step), gy1 = Math.ceil(y1 / step);
+    const gMin = new Path2D(), gMaj = new Path2D(), seg = (pa, a, b) => { if (ok(a, b)) { pa.moveTo(a[0], a[1]); pa.lineTo(b[0], b[1]); } };
+    for (let i = gx0; i <= gx1; i++) { const pa = i % 5 ? gMin : gMaj; let a = P3(i * step, gy0 * step, 0); for (let j = gy0 + 1; j <= gy1; j++) { const b = P3(i * step, j * step, 0); seg(pa, a, b); a = b; } }
+    for (let j = gy0; j <= gy1; j++) { const pa = j % 5 ? gMin : gMaj; let a = P3(gx0 * step, j * step, 0); for (let i = gx0 + 1; i <= gx1; i++) { const b = P3(i * step, j * step, 0); seg(pa, a, b); a = b; } }
+    cx.lineWidth = 1; cx.strokeStyle = 'rgba(225,6,40,.16)'; cx.stroke(gMin); cx.strokeStyle = 'rgba(255,30,60,.34)'; cx.stroke(gMaj);
+
+    // ribbon samples (≤3000) + vertical crimson elevation drop-lines + floor shadow
+    const k = Math.max(1, Math.ceil(n / 3000)), S = V.S = [];
+    const sp = i => { const p = P[i], q = P3(p.X, p.Y, zOf(p.alt)); q.i = i; return q; };
+    for (let i = 0; i < n; i += k) S.push(sp(i)); if ((n - 1) % k) S.push(sp(n - 1));
+    if (!cam.top && st.amax - st.amin > 0.5) {
+      const F = S.map(s => P3(P[s.i].X, P[s.i].Y, 0)), sh = new Path2D(), dl = new Path2D(), dk = Math.max(1, Math.ceil(S.length / 140));
+      for (let j = 1; j < S.length; j++) seg(sh, F[j - 1], F[j]);
+      for (let j = 0; j < S.length; j += dk) seg(dl, F[j], S[j]);
+      cx.strokeStyle = 'rgba(225,6,40,.22)'; cx.lineWidth = 1.4; cx.stroke(sh); cx.strokeStyle = 'rgba(255,40,70,.30)'; cx.lineWidth = 1; cx.stroke(dl);
     }
-    const S = V.S = P.map(p => proj(p.x, p.y, p.alt)), tilt = V.pitch > 0.05 && st.amax - st.amin > 0.5;
-    if (tilt) {   // ground shadow + elevation drop lines give the climbs real depth
-      const G = P.map(p => proj(p.x, p.y, st.amin));
-      cx.strokeStyle = 'rgba(150,160,180,.22)'; cx.lineWidth = 1.5; cx.beginPath(); G.forEach((g, i) => i ? cx.lineTo(g[0], g[1]) : cx.moveTo(g[0], g[1])); cx.stroke();
-      const k = Math.max(1, Math.ceil(n / 160)); cx.strokeStyle = 'rgba(150,160,180,.12)'; cx.lineWidth = 1; cx.beginPath();
-      for (let i = 0; i < n; i += k) { cx.moveTo(G[i][0], G[i][1]); cx.lineTo(S[i][0], S[i][1]); } cx.stroke();
+    // speed / cornering / braking ribbon (glow pass + core pass)
+    const R5 = Array.from({ length: 5 }, () => new Path2D()), COL = [C_SPD, C_SPD, C_SPD, C_CRN, C_BRK], AL = [0.42, 0.7, 1, 1, 1];
+    for (let j = 1; j < S.length; j++) {
+      const a = S[j - 1], b = S[j]; if (!ok(a, b)) continue; const p = P[b.i];
+      const key = p.lonG <= -0.3 ? 4 : Math.abs(p.latG) >= 0.3 ? 3 : clamp(Math.floor(p.kmh / st.vs * 3), 0, 2);
+      R5[key].moveTo(a[0], a[1]); R5[key].lineTo(b[0], b[1]);
     }
-    const paths = Array.from({ length: RAMP }, () => new Path2D());
-    for (let i = 1; i < n; i++) { const b = clamp(Math.round(val(P[i]) * (RAMP - 1)), 0, RAMP - 1); paths[b].moveTo(S[i - 1][0], S[i - 1][1]); paths[b].lineTo(S[i][0], S[i][1]); }
-    cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.lineWidth = 3.2; paths.forEach((pa, b) => { cx.strokeStyle = rampCol(b); cx.stroke(pa); });
-    const dot = (q, c, r) => { cx.fillStyle = c; cx.beginPath(); cx.arc(q[0], q[1], r, 0, 7); cx.fill(); };
-    dot(S[0], '#00E676', 5); dot(S[n - 1], '#E10600', 5);
-    const q = S[V.idx], pi = P[V.idx];
-    if (tilt) { const g = proj(pi.x, pi.y, st.amin); cx.setLineDash([3, 3]); cx.strokeStyle = '#FFC800'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(g[0], g[1]); cx.lineTo(q[0], q[1]); cx.stroke(); cx.setLineDash([]); }
-    cx.strokeStyle = '#FFC800'; cx.lineWidth = 2; cx.beginPath(); cx.arc(q[0], q[1], 9, 0, 7); cx.stroke(); dot(q, '#FFC800', 3);
+    cx.lineCap = 'round'; cx.lineJoin = 'round';
+    R5.forEach((pa, i) => { cx.strokeStyle = COL[i]; cx.globalAlpha = AL[i] * 0.18; cx.lineWidth = 8; cx.stroke(pa); cx.globalAlpha = AL[i]; cx.lineWidth = 2.6; cx.stroke(pa); });
+    cx.globalAlpha = 1;
+    const dot = (q, c, r) => { if (q[2] > cam.near) { cx.fillStyle = c; cx.beginPath(); cx.arc(q[0], q[1], r, 0, 7); cx.fill(); } };
+    dot(S[0], '#00E676', 4.5); dot(S[S.length - 1], '#E10600', 4.5);
+
+    // ghost line + beacons
+    let gc = null;
+    if (V.gh) {
+      const G = V.gh, gk = Math.max(1, Math.ceil(G.length / 2000)), gp = new Path2D(); let a = null;
+      for (let i = 0; i < G.length; i += gk) { const b = P3(G[i].X, G[i].Y, zOf(G[i].alt)); if (a) seg(gp, a, b); a = b; }
+      cx.strokeStyle = 'rgba(255,91,214,.45)'; cx.lineWidth = 1.6; cx.stroke(gp);
+      gc = carAt(G, V.t); gc.Z = zOf(gc.alt); beacon(gc, '#FF5BD6', '#B388FF', 'GHOST');
+    }
+    beacon(car, '#FFC800', '#00E5FF', '');
+
     // north arrow (follows yaw + tilt)
-    const c0 = proj(st.cx, st.cy, st.amin), c1 = proj(st.cx, st.cy + 100, st.amin), na = Math.atan2(c1[0] - c0[0], -(c1[1] - c0[1]));
+    const c0 = P3(V.tg.X, V.tg.Y, 0), c1 = P3(V.tg.X, V.tg.Y + 0.05, 0), na = Math.atan2(c1[0] - c0[0], -(c1[1] - c0[1]));
     cx.save(); cx.translate(W - 20, 22); cx.rotate(na); cx.fillStyle = '#E10600'; cx.beginPath(); cx.moveTo(0, -12); cx.lineTo(6, 6); cx.lineTo(0, 2); cx.lineTo(-6, 6); cx.closePath(); cx.fill();
     cx.restore(); cx.fillStyle = '#fff'; cx.font = '700 9px sans-serif'; cx.textAlign = 'center'; cx.fillText('N', W - 20, 42); cx.textAlign = 'left';
-    // elevation (cyan) + speed (gold) profile strip with scrub cursor
-    const py = H - PH, pw = W - 16, ar = Math.max(1, st.amax - st.amin), tot = Math.max(1, st.dist), px = p => 8 + p.cd / tot * pw;
-    cx.fillStyle = 'rgba(7,9,13,.86)'; cx.fillRect(0, py, W, PH); cx.strokeStyle = 'rgba(120,140,170,.3)'; cx.beginPath(); cx.moveTo(0, py + .5); cx.lineTo(W, py + .5); cx.stroke();
+    // ribbon legend
+    [[C_SPD, 'HIGH SPEED'], [C_CRN, 'CORNERING'], [C_BRK, 'HEAVY BRAKING']].forEach(([c, t], i) => {
+      const y = vh - 10 - (2 - i) * 13; cx.fillStyle = c; cx.fillRect(8, y - 6, 14, 3); cx.fillStyle = 'rgba(255,255,255,.7)'; cx.font = '700 9px sans-serif'; cx.fillText(t, 27, y - 2);
+    });
+    cx.restore();
+
+    // elevation (cyan) + speed (gold) profile strip with playback cursor
+    const py = vh, pw = W - 16, ar = Math.max(1, st.amax - st.amin), tot = Math.max(1, st.dist), pk = Math.max(1, Math.ceil(n / 1500)), px = cd => 8 + cd / tot * pw;
+    cx.fillStyle = 'rgba(12,5,8,.94)'; cx.fillRect(0, py, W, PH); cx.strokeStyle = 'rgba(225,6,40,.5)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(0, py + .5); cx.lineTo(W, py + .5); cx.stroke();
     const ey = p => py + PH - 6 - (p.alt - st.amin) / ar * (PH - 16), sy = p => py + PH - 6 - clamp(p.kmh / st.vs, 0, 1.1) * (PH - 16);
-    cx.beginPath(); cx.moveTo(px(P[0]), py + PH); P.forEach(p => cx.lineTo(px(p), ey(p))); cx.lineTo(px(P[n - 1]), py + PH); cx.closePath();
-    cx.fillStyle = 'rgba(0,229,255,.14)'; cx.fill(); cx.strokeStyle = '#00E5FF'; cx.lineWidth = 1.5; cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(px(p), ey(p)) : cx.moveTo(px(p), ey(p))); cx.stroke();
-    cx.strokeStyle = 'rgba(255,200,0,.55)'; cx.lineWidth = 1; cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(px(p), sy(p)) : cx.moveTo(px(p), sy(p))); cx.stroke();
-    cx.strokeStyle = '#fff'; cx.beginPath(); cx.moveTo(px(pi), py + 2); cx.lineTo(px(pi), py + PH - 2); cx.stroke();
+    cx.beginPath(); cx.moveTo(px(0), py + PH); for (let i = 0; i < n; i += pk) cx.lineTo(px(P[i].cd), ey(P[i])); cx.lineTo(px(P[n - 1].cd), ey(P[n - 1])); cx.lineTo(px(P[n - 1].cd), py + PH); cx.closePath();
+    cx.fillStyle = 'rgba(0,229,255,.12)'; cx.fill();
+    cx.strokeStyle = '#00E5FF'; cx.lineWidth = 1.4; cx.beginPath(); for (let i = 0; i < n; i += pk) i ? cx.lineTo(px(P[i].cd), ey(P[i])) : cx.moveTo(px(P[i].cd), ey(P[i])); cx.stroke();
+    cx.strokeStyle = 'rgba(255,213,79,.6)'; cx.lineWidth = 1; cx.beginPath(); for (let i = 0; i < n; i += pk) i ? cx.lineTo(px(P[i].cd), sy(P[i])) : cx.moveTo(px(P[i].cd), sy(P[i])); cx.stroke();
+    cx.strokeStyle = '#fff'; cx.beginPath(); cx.moveTo(px(car.cd), py + 2); cx.lineTo(px(car.cd), py + PH - 2); cx.stroke();
     cx.fillStyle = '#9aa1ac'; cx.font = '700 9px sans-serif';
-    cx.fillText('ELEV ' + st.amin.toFixed(0) + '–' + st.amax.toFixed(0) + ' m', 8, py + 11); cx.fillStyle = '#FFC800'; cx.fillText('SPEED', 120, py + 11);
-    $('rvHud').textContent = V.name + ' · ' + (st.dist / 1000).toFixed(2) + ' km · ↑' + st.climb.toFixed(0) + ' m · MAX ' + Math.round(st.vmax) + ' km/h' +
-      (st.hasG ? ' · ' + st.gmax.toFixed(2) + ' G' : '') + ' · ' + (V.d3 ? '3D ' + Math.round(V.pitch / rad) + '°' : '2D') + ' · COLOUR ' +
-      ({ speed: 'SPEED', g: st.hasG ? 'G-FORCE' : 'SPEED', elev: 'ELEV' })[V.col];
+    cx.fillText('ELEV ' + st.amin.toFixed(0) + '–' + st.amax.toFixed(0) + ' m', 8, py + 11); cx.fillStyle = C_SPD; cx.fillText('SPEED', 120, py + 11);
+    cx.fillStyle = '#fff'; cx.textAlign = 'right'; cx.fillText('T+ ' + fmtT(V.t) + ' / ' + fmtT(st.dur), W - 8, py + 11); cx.textAlign = 'left';
+
+    $('rvHud').textContent = V.name + ' · ' + (st.dist / 1000).toFixed(2) + ' km · ↑' + st.climb.toFixed(0) + ' m · MAX ' + Math.round(st.vmax) + ' km/h · ' +
+      ({ holo: '3D HOLO', chase: 'CHASE CAM', '2d': '2D TOP' })[V.view] + (V.view === '2d' ? '' : ' ' + Math.round(V.pitch / rad) + '°') +
+      ' · YAW ' + Math.round(V.yaw / rad) + '° · ' + (V.exag === 1 ? 'ELEV 1:1' : V.exag + '× EXAG') + (V.play ? ' · ▶ ×' + V.rate : '');
+
+    if (car.i !== V.lastI) { V.lastI = car.i; $('rvScrub').value = car.i; readout(car); }
+    const now = performance.now();
+    if (V.gh && now - V.dT > 100) {
+      V.dT = now; const d = deltaAt(car), e = $('rvDelta');
+      if (d == null) { e.textContent = 'Δ -- (OFF LINE)'; e.className = ''; }
+      else { e.textContent = 'Δ ' + (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2) + ' s'; e.className = Math.abs(d) < 0.05 ? '' : d > 0 ? 'behind' : 'ahead'; }
+    }
   }
-  function readout() {
-    const P = V.pts, i = V.idx, p = P[i]; if (!p) { $('rvRead').textContent = '—'; return; }
+  function ring(X, Y, Z, r) { cx.beginPath(); let mv = true; for (let k = 0; k <= 28; k++) { const a = k / 28 * Math.PI * 2, q = P3(X + Math.cos(a) * r, Y + Math.sin(a) * r, Z); if (q[2] <= cam.near) { mv = true; continue; } mv ? cx.moveTo(q[0], q[1]) : cx.lineTo(q[0], q[1]); mv = false; } cx.stroke(); }
+  function beacon(c, A, B, lbl) {   // cyan-and-gold glowing target beacon ring
+    const s = P3(c.X, c.Y, c.Z); if (s[2] <= cam.near) return;
+    const ph = (performance.now() / 1000) % 1.4 / 1.4, r0 = V.D * 0.03;
+    if (!cam.top) { const f = P3(c.X, c.Y, 0); if (f[2] > cam.near) { cx.setLineDash([3, 3]); cx.strokeStyle = A; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(f[0], f[1]); cx.lineTo(s[0], s[1]); cx.stroke(); cx.setLineDash([]); } }
+    cx.lineWidth = 1.5; cx.strokeStyle = B; cx.globalAlpha = 1 - ph; ring(c.X, c.Y, cam.top ? c.Z : 0, r0 * (1 + ph * 1.6)); cx.globalAlpha = 0.5; ring(c.X, c.Y, cam.top ? c.Z : 0, r0); cx.globalAlpha = 1;
+    const g = cx.createRadialGradient(s[0], s[1], 0, s[0], s[1], 24); g.addColorStop(0, A + '99'); g.addColorStop(1, A + '00');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(s[0], s[1], 24, 0, 7); cx.fill();
+    const h = P3(c.X + Math.sin(c.hd) * V.D * 0.06, c.Y + Math.cos(c.hd) * V.D * 0.06, c.Z);
+    if (h[2] > cam.near) { cx.strokeStyle = A; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(s[0], s[1]); cx.lineTo(h[0], h[1]); cx.stroke(); }
+    cx.strokeStyle = B; cx.lineWidth = 2; cx.beginPath(); cx.arc(s[0], s[1], 11, 0, 7); cx.stroke();
+    cx.strokeStyle = A; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(s[0], s[1], 6, 0, 7); cx.stroke();
+    cx.fillStyle = A; cx.beginPath(); cx.arc(s[0], s[1], 2.5, 0, 7); cx.fill();
+    if (lbl) { cx.font = '700 9px sans-serif'; cx.fillText(lbl, s[0] + 14, s[1] - 10); }
+  }
+  function readout(car) {
+    const P = V.pts, i = car ? car.i : 0, p = P[i]; if (!p) { $('rvRead').textContent = '—'; return; }
     const a = P[Math.max(0, i - 5)], b = P[Math.min(P.length - 1, i + 5)], dd = b.cd - a.cd, gr = dd > 3 ? (b.alt - a.alt) / dd * 100 : 0;
-    $('rvRead').textContent = (p.cd / 1000).toFixed(2) + ' km · ' + Math.round(p.kmh) + ' km/h · ALT ' + p.alt.toFixed(0) + ' m · GRADE ' + (gr >= 0 ? '+' : '') + gr.toFixed(1) + '%' +
-      (p.g != null ? ' · ' + p.g.toFixed(2) + ' G' : '') + (p.t ? ' · ' + new Date(p.t).toLocaleTimeString() : '');
+    $('rvRead').textContent = 'T+' + fmtT(V.t) + ' · ' + (p.cd / 1000).toFixed(2) + ' km · ' + Math.round(p.kmh) + ' km/h · ALT ' + p.alt.toFixed(0) + ' m · ' +
+      (gr >= 0 ? '+' : '') + gr.toFixed(1) + '% · LAT ' + p.latG.toFixed(2) + ' G · LON ' + p.lonG.toFixed(2) + ' G' + (p.t ? ' · ' + new Date(p.t).toLocaleTimeString() : '');
   }
-  const setIdx = i => { V.idx = clamp(Math.round(i), 0, Math.max(0, V.pts.length - 1)); $('rvScrub').value = V.idx; readout(); draw(); };
+  function frame(ts) {
+    if (!rv.classList.contains('on')) { V.raf = 0; V.lastTs = 0; return; }
+    V.raf = requestAnimationFrame(frame);
+    const dt = V.lastTs ? Math.min(0.1, (ts - V.lastTs) / 1000) : 0; V.lastTs = ts;
+    if (V.play && V.st) {
+      const end = Math.max(V.st.dur, V.gh ? V.gh[V.gh.length - 1].rt : 0); V.t += dt * V.rate;
+      if (V.t >= end) { V.t = end; V.play = false; playUI(); }
+    }
+    render();
+  }
+  const seek = i => { if (!V.pts.length) return; V.t = V.pts[clamp(Math.round(i), 0, V.pts.length - 1)].rt; V.gi = 0; V.lastI = -1; };
   const idxAtX = x => { const P = V.pts, d = (x - 8) / Math.max(1, V.W - 16) * V.st.dist; let lo = 0, hi = P.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P[m].cd < d) lo = m + 1; else hi = m; } return lo; };
+  function playUI() { const b = $('rvPlay'); b.textContent = V.play ? '❚❚ PAUSE' : '▶ PLAY'; b.classList.toggle('on', V.play); $('rvRate').textContent = '×' + V.rate; }
 
   // ---------- gestures (free — never tied to live GPS) ----------
-  function zoomAt(mx, my, k) { k = clamp(V.s * k, 1e-4, 500) / V.s; V.s *= k; V.ox = (mx - V.W / 2) - (mx - V.W / 2 - V.ox) * k; V.oy = (my - V.H / 2) - (my - V.H / 2 - V.oy) * k; }
-  function rotAt(mx, my, da) {
-    V.yaw -= da; if (V.pitch > 0.05) return;   // 2D: pivot on the fingers; 3D: orbit the route centre
-    const vx = V.W / 2 + V.ox - mx, vy = V.H / 2 + V.oy - my, c = Math.cos(da), s = Math.sin(da);
-    V.ox = mx + vx * c - vy * s - V.W / 2; V.oy = my + vx * s + vy * c - V.H / 2;
+  const orbit = (dx, dy) => { if (V.view === 'chase') V.chYaw -= dx * 0.008; else V.yawT -= dx * 0.008; if (V.view !== '2d') V.pitchT = clamp(V.pitchT + dy * 0.008, P_MIN, P_MAX); };
+  function pan(dx, dy) {
+    if (!cam || V.view === 'chase') return orbit(dx, dy);
+    const sc = cam.F / V.D, s = V.view === '2d' ? 1 : Math.max(0.2, Math.sin(V.pitch)), xr = -dx / sc, yr = dy / (sc * s), c = Math.cos(V.yaw), sn = Math.sin(V.yaw);
+    V.panX += xr * c + yr * sn; V.panY += -xr * sn + yr * c;
   }
-  const orbit = (dx, dy) => { V.yaw -= dx * 0.008; if (V.d3) V.pitch = clamp(V.pitch + dy * 0.008, 0, 85 * rad); };
-  const ptr = new Map(); let g0 = null;
+  const zoom = k => { V.DT = clamp(V.DT * k, 0.02, 6); V.D = clamp(V.D * k, 0.02, 6); };
+  const ptr = new Map(); let g0 = null, tap0 = null;
   const gest = () => { const a = [...ptr.values()]; if (a.length < 2) return null; const [p, q] = a;
     return { d: Math.hypot(q.x - p.x, q.y - p.y), a: Math.atan2(q.y - p.y, q.x - p.x), mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 }; };
   cv.addEventListener('pointerdown', e => {
     if (!V.pts.length) return; try { cv.setPointerCapture(e.pointerId); } catch (er) {}
     const p = { x: e.offsetX, y: e.offsetY, b: e.button, sh: e.shiftKey, mv: 0, scrub: ptr.size === 0 && e.offsetY > V.H - PH };
-    ptr.set(e.pointerId, p); g0 = gest(); if (p.scrub) setIdx(idxAtX(p.x));
+    ptr.set(e.pointerId, p); g0 = gest(); if (p.scrub) seek(idxAtX(p.x));
   });
   cv.addEventListener('pointermove', e => {
     const p = ptr.get(e.pointerId); if (!p) return;
     const dx = e.offsetX - p.x, dy = e.offsetY - p.y; p.x = e.offsetX; p.y = e.offsetY; p.mv += Math.abs(dx) + Math.abs(dy);
     if (ptr.size === 1) {
-      if (p.scrub) return setIdx(idxAtX(p.x));
-      if (p.b === 2 || p.sh || e.shiftKey) orbit(dx, dy); else { V.ox += dx; V.oy += dy; }
+      if (p.scrub) return seek(idxAtX(p.x));
+      if (p.b === 2 || p.sh || e.shiftKey) orbit(dx, dy); else pan(dx, dy);
     } else {
       const g = gest(); if (g && g0) {
-        zoomAt(g.mx, g.my, g.d / Math.max(1, g0.d)); rotAt(g.mx, g.my, g.a - g0.a); V.ox += g.mx - g0.mx;
-        if (V.d3) V.pitch = clamp(V.pitch - (g.my - g0.my) * 0.008, 0, 85 * rad); else V.oy += g.my - g0.my;
+        zoom(g0.d / Math.max(1, g.d)); const da = g.a - g0.a;
+        if (V.view === 'chase') V.chYaw -= da; else V.yawT -= da;
+        if (V.view === '2d') pan(g.mx - g0.mx, g.my - g0.my);
+        else { V.pitchT = clamp(V.pitchT - (g.my - g0.my) * 0.008, P_MIN, P_MAX); pan(g.mx - g0.mx, 0); }
         g0 = g;
       }
     }
-    draw();
   });
   const up = e => {
     const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); g0 = gest();
-    if (e.type === 'pointerup' && ptr.size === 0 && !p.scrub && p.mv < 8 && V.S.length) {   // tap → inspect nearest route point
-      let bi = -1, bd = 900; V.S.forEach((s, i) => { const d = (s[0] - p.x) ** 2 + (s[1] - p.y) ** 2; if (d < bd) { bd = d; bi = i; } });
-      if (bi >= 0) setIdx(bi);
-    }
+    if (e.type !== 'pointerup' || ptr.size || p.scrub || p.mv >= 8) return;
+    const now = performance.now();
+    if (tap0 && now - tap0.t < 320 && Math.hypot(p.x - tap0.x, p.y - tap0.y) < 40) { tap0 = null; reset(); msg('Re-centred on the car beacon.'); return; }
+    tap0 = { t: now, x: p.x, y: p.y };
+    let bi = -1, bd = 900; V.S.forEach(s => { if (s[2] <= (cam ? cam.near : 0)) return; const d = (s[0] - p.x) ** 2 + (s[1] - p.y) ** 2; if (d < bd) { bd = d; bi = s.i; } });
+    if (bi >= 0) seek(bi);
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); if (!V.pts.length) return; zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); draw(); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (V.pts.length) zoom(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
 
   // ---------- controls ----------
   $('rvBtn').onclick = () => {
     rv.classList.add('on'); document.documentElement.style.overflow = 'hidden'; fillSel(); resize();
     if (!V.pts.length && SRC.length) { $('rvSrc').value = '0'; load(fromStored(SRC[0].s), SRC[0].s.name || 'CURRENT SESSION'); }
+    if (!V.raf) V.raf = requestAnimationFrame(frame);
   };
-  $('rvClose').onclick = () => { rv.classList.remove('on'); document.documentElement.style.overflow = ''; ptr.clear(); };
+  $('rvClose').onclick = () => { rv.classList.remove('on'); document.documentElement.style.overflow = ''; ptr.clear(); V.play = false; playUI(); };
   $('rvSrc').onchange = e => { const x = SRC[+e.target.value]; if (e.target.value !== '' && x) load(fromStored(x.s), x.s.name || 'SAVED SESSION'); };
   $('rvFile').onchange = async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
-    try { const t = await f.text(); load(/\.gpx$/i.test(f.name) || /<gpx[\s>]/i.test(t.slice(0, 2000)) ? parseGPX(t) : parseCSV(t), f.name); $('rvSrc').value = ''; }
-    catch (er) { msg('Import failed: ' + (er.message || er)); }
+    try { load(await readFile(f), f.name); $('rvSrc').value = ''; } catch (er) { msg('Import failed: ' + (er.message || er)); }
     e.target.value = '';
   };
-  document.querySelectorAll('[data-rvc]').forEach(b => b.onclick = () => {
-    V.col = b.dataset.rvc; document.querySelectorAll('[data-rvc]').forEach(x => x.classList.toggle('on', x === b));
-    if (V.col === 'g' && V.st && !V.st.hasG) msg('No G-force data in this route — colouring by speed.'); draw();
+  $('rvGhost').onchange = async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { ghost(await readFile(f), f.name); } catch (er) { msg('Ghost import failed: ' + (er.message || er)); }
+    e.target.value = '';
+  };
+  $('rvGhostX').onclick = () => { V.gh = V.gRaw = null; V.gName = ''; ghostUI(); msg('Ghost removed.'); };
+  document.querySelectorAll('[data-rvv]').forEach(b => b.onclick = () => {
+    V.view = b.dataset.rvv; document.querySelectorAll('[data-rvv]').forEach(x => x.classList.toggle('on', x === b)); reset();
   });
-  $('rvExag').onclick = () => { V.exag = V.exag === 1 ? 3 : 1; const b = $('rvExag'); b.textContent = V.exag === 1 ? 'ALTITUDE: 1:1' : 'ALTITUDE: 3× EXAG'; b.classList.toggle('on', V.exag !== 1); draw(); };
-  $('rv3d').onclick = () => { V.d3 = !V.d3; $('rv3d').textContent = V.d3 ? '3D' : '2D'; $('rv3d').classList.toggle('on', V.d3); V.pitch = V.d3 ? 55 * rad : 0; draw(); };
-  $('rvReset').onclick = fit;
-  $('rvScrub').oninput = e => setIdx(+e.target.value);
+  $('rvExag').onclick = () => {
+    V.exag = V.exag === 1 ? 3 : V.exag === 3 ? 6 : 1; const b = $('rvExag');
+    b.textContent = V.exag === 1 ? 'ELEV: 1:1' : 'ELEV: ' + V.exag + '× EXAG'; b.classList.toggle('on', V.exag !== 1);
+  };
+  $('rvReset').onclick = reset;
+  $('rvPlay').onclick = () => {
+    if (!V.st) return msg('Load a route first.');
+    if (!V.play && V.t >= Math.max(V.st.dur, V.gh ? V.gh[V.gh.length - 1].rt : 0) - 0.01) { V.t = 0; V.gi = 0; }
+    V.play = !V.play; playUI();
+  };
+  $('rvRate').onclick = () => { V.rate = V.rate === 1 ? 2 : V.rate === 2 ? 4 : 1; playUI(); };
+  $('rvStop').onclick = () => { V.play = false; V.t = 0; V.gi = 0; V.lastI = -1; playUI(); };
+  $('rvScrub').oninput = e => seek(+e.target.value);
   window.addEventListener('resize', () => { if (rv.classList.contains('on')) resize(); });
 })();
 </script>
