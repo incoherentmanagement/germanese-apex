@@ -216,6 +216,11 @@
   #spark { height:auto; aspect-ratio:720/110; margin-top:6px; }
   .obdbar { display:flex; align-items:center; gap:10px; margin:10px 0 6px; flex-wrap:wrap; }
   #obdTag { font-size:11px; font-weight:700; letter-spacing:.06em; color:var(--mu); }
+  /* ---- TRAFFIC hazard markers (roadworks / closures / bottlenecks) ---- */
+  .mk-haz { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px;
+            background:#1a1200; border:2px solid #FFB000; box-shadow:0 0 10px rgba(255,176,0,.6); pointer-events:none; }
+  .mk-haz.closed { background:#1a0004; border-color:#DC143C; box-shadow:0 0 10px rgba(220,20,60,.7); }
+  .mk-haz.neck { width:20px; height:20px; font-size:11px; border-color:#FF7A00; }
   /* ---- VOICE NAV chip ---- */
   .nbBtns { flex:none; display:flex; flex-direction:column; gap:6px; align-self:flex-start; margin-left:8px; }
   #nbVoice { height:36px; border:1px solid var(--cy); background:#04161b; color:var(--cy); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 9px; border-radius:0; white-space:nowrap; }
@@ -458,7 +463,7 @@
   <div class="hud" id="hud"></div>
 </div>
 <div class="maptools">
-  <button class="chip" id="glBtn">3D BUILDINGS</button><button class="chip" id="fogBtn">FOG OF WAR</button><button class="chip" id="stopBtn">+ STOP</button>
+  <button class="chip" id="glBtn">3D BUILDINGS</button><button class="chip" id="fogBtn">FOG OF WAR</button><button class="chip" id="stopBtn">+ STOP</button><button class="chip" id="trafBtn">TRAFFIC</button>
   <i id="mapHint">TAP MAP TO PIN DESTINATION</i>
 </div>
 <canvas id="spark" width="720" height="110"></canvas>
@@ -594,11 +599,11 @@
   try {
     const p = JSON.parse(localStorage.getItem(PREF) || '{}');
     if (p.mode in MODE_TAG) S.mode = p.mode;
-    S.imperial = !!p.imperial;
+    S.imperial = !!p.imperial; S.unitsManual = !!p.um;
     if (['holo', 'follow', 'top'].includes(p.view)) S.view = p.view;
     $('name').value = p.name || '';
   } catch (e) {}
-  const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify({ mode: S.mode, imperial: S.imperial, view: S.view, name: $('name').value })); } catch (e) {} };
+  const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify({ mode: S.mode, imperial: S.imperial, um: !!S.unitsManual, view: S.view, name: $('name').value })); } catch (e) {} };
 
   // ---------------- units ----------------
   const spdU = kmh => S.imperial ? kmh * 0.621371 : kmh;
@@ -607,6 +612,41 @@
   const shortDist = m => m == null ? '--' : (S.imperial ? (m < 1609 ? Math.round(m * 3.28084) + ' ft' : (m / 1609.344).toFixed(2) + ' mi')
                                                         : (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2) + ' km'));
   const altTxt = m => m == null ? '--' : S.imperial ? Math.round(m * 3.28084) + ' ft' : Math.round(m) + ' m';
+
+  // ---------------- GPS COUNTRY / REGION DETECTION · free Nominatim reverse, cached in localStorage ----------------
+  // first fix (and every time we move > 50 km): country code + name + a ±150 km regional box -> units, limits, search scope
+  const REG_KEY = 'gx_region_v1', MPH_CC = new Set(['gb', 'us', 'im', 'je', 'gg', 'pr', 'vi', 'gu', 'as', 'mp', 'lr', 'mm']);
+  let REG = jl(REG_KEY, null), regBusy = false, regT = 0;
+  function regBox(lat, lon, km) {
+    const dLa = km / 111.32, dLo = km / (111.32 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+    return [lon - dLo, lat - dLa, lon + dLo, lat + dLa].map(v => +v.toFixed(4));   // [west, south, east, north]
+  }
+  async function regionCheck(fix) {
+    if (regBusy || !fix || !(fix.acc < 1000) || navigator.onLine === false) return;
+    if (REG && REG.cc && isFinite(REG.lat) && metres(REG, fix) < 50000) return;
+    const now = Date.now(); if (now - regT < 60000) return;   // retry at most once a minute
+    regBusy = true; regT = now;
+    try {
+      const w = nomT + 1100 - now; if (w > 0) await new Promise(r => setTimeout(r, w));   // Nominatim policy: ≤ 1 req/s
+      nomT = Date.now();
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+      const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=5&addressdetails=1&accept-language=en&lat=' +
+                            fix.lat.toFixed(4) + '&lon=' + fix.lon.toFixed(4), { signal: ac.signal });
+      clearTimeout(t);
+      const j = await r.json(), a = (j && j.address) || {}, cc = String(a.country_code || '').toLowerCase();
+      if (cc) {
+        const prev = REG && REG.cc;
+        REG = { cc, name: a.country || cc.toUpperCase(), region: a.state || a.region || '', lat: fix.lat, lon: fix.lon, bbox: regBox(fix.lat, fix.lon, 150), t: Date.now() };
+        try { localStorage.setItem(REG_KEY, JSON.stringify(REG)); } catch (e) {}
+        const mph = MPH_CC.has(cc);
+        if (!S.unitsManual && S.imperial !== mph) setUnits(mph, false);
+        if (prev !== cc) status('🌍 REGION: ' + REG.name.toUpperCase() + ' (' + cc.toUpperCase() + ') · ' + spdL() + ' · local addresses, postcodes & speed limits');
+        $('q').placeholder = 'SEARCH ' + REG.name.toUpperCase() + ' · PLACE, ADDRESS OR POSTCODE...';
+      }
+    } catch (e) {}
+    regBusy = false;
+  }
+  if (REG && REG.name) $('q').placeholder = 'SEARCH ' + String(REG.name).toUpperCase() + ' · PLACE, ADDRESS OR POSTCODE...';
   const paceTxt = mps => {
     if (!(mps > 0.3)) return '--:--';
     const s = (S.imperial ? 1609.344 : 1000) / mps; if (s > 5999) return '--:--';
@@ -750,6 +790,7 @@
       else { const dh = metres(grRef, fix); if (dh > 15) { const g = (fix.alt - grRef.alt) / dh * 100; gpsGrade = gpsGrade == null ? g : gpsGrade * 0.5 + g * 0.5; grRef = fix; } }
     }
     last = fix;
+    regionCheck(fix);
     glideFix();
     hist.push({ alt: fix.alt, v: fix.v }); if (hist.length > 300) hist.shift();
     if (anchorOn && anchor) {
@@ -1459,6 +1500,16 @@
     let lastGeo = -1; L.forEach((l, i) => { if (l.type !== 'symbol' && !RT.includes(l.id)) lastGeo = i; });
     const above = (L.slice(lastGeo + 1).find(l => l.type === 'symbol' && !RT.includes(l.id)) || {}).id;
     for (const id of RT) try { gl.moveLayer(id, above); } catch (e) {}
+    // TRAFFIC hazards: amber roadworks / crimson closures, drawn above the route so they read on top of it
+    gl.addSource('traf', { type: 'geojson', data: EMPTY() });
+    const hzC = ['match', ['get', 'k'], 'closed', '#DC143C', 'neck', '#FF7A00', '#FFB000'];
+    gl.addLayer({ id: 'traf-glow', type: 'line', source: 'traf', layout: rl, filter: ['==', ['geometry-type'], 'LineString'],
+                  paint: { 'line-color': hzC, 'line-width': 16, 'line-opacity': 0.3, 'line-blur': 6 } }, above);
+    gl.addLayer({ id: 'traf-l', type: 'line', source: 'traf', layout: { 'line-cap': 'butt', 'line-join': 'round' }, filter: ['==', ['geometry-type'], 'LineString'],
+                  paint: { 'line-color': hzC, 'line-width': 7, 'line-dasharray': [1.2, 0.8] } }, above);
+    gl.addLayer({ id: 'traf-p', type: 'circle', source: 'traf', filter: ['==', ['geometry-type'], 'Point'],
+                  paint: { 'circle-color': hzC, 'circle-radius': 6, 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } }, above);
+    trafMk = []; trafGL();
     const me = document.createElement('div'); me.className = 'mk-me';
     meMk = new maplibregl.Marker({ element: me, rotationAlignment: 'map', pitchAlignment: 'map' });
     gl.on('click', e => {
@@ -1928,13 +1979,16 @@
                    tertiary: 60, tertiary_link: 60, unclassified: 60, residential: 30, living_street: 20, service: 20, road: 30 };
   const DEF_KM = { motorway: 120, motorway_link: 80, trunk: 100, trunk_link: 80, primary: 80, primary_link: 60, secondary: 80, secondary_link: 60,
                    tertiary: 70, tertiary_link: 50, unclassified: 70, residential: 50, living_street: 20, service: 30, road: 50 };
+  const DEF_US = { motorway: 65, motorway_link: 45, trunk: 55, trunk_link: 45, primary: 45, primary_link: 35, secondary: 45, secondary_link: 35,
+                   tertiary: 35, tertiary_link: 30, unclassified: 35, residential: 25, living_street: 15, service: 15, road: 25 };
   const inUK = p => p.lon > -8.6 && p.lon < 1.8 && p.lat > 49.8 && p.lat < 60.9;
+  const regCC = p => (REG && REG.cc) || (inUK(p) ? 'gb' : '');   // GPS-detected country (falls back to the UK box before the first detection)
   function wayLimit(tags, p) {
     const ms = parseMax(tags.maxspeed); if (ms) return ms;
-    const hw = String(tags.highway || ''), uk = inUK(p);
-    let v = (uk ? DEF_UK : DEF_KM)[hw]; if (!v) return null;
-    if (uk && hw === 'trunk' && tags.oneway === 'yes') v = 70;   // trunk dual carriageway
-    return { v, mph: uk, est: true };
+    const hw = String(tags.highway || ''), cc = regCC(p), mph = MPH_CC.has(cc);
+    let v = (cc === 'us' ? DEF_US : mph ? DEF_UK : DEF_KM)[hw]; if (!v) return null;
+    if (cc === 'gb' && hw === 'trunk' && tags.oneway === 'yes') v = 70;   // UK trunk dual carriageway
+    return { v, mph, est: true };
   }
   const LIM_KEY = 'gx_slim_ways_v1', LIM_MAX = 500;
   const limWays = new Map((() => { try { return JSON.parse(localStorage.getItem(LIM_KEY) || '[]') || []; } catch (e) { return []; } })().map(w => [w.id, w]));
@@ -2014,6 +2068,138 @@
     $('slimC').textContent = cam ? '📷 ' + shortDist(cd) : (L ? (L.mph ? 'MPH' : 'KM/H') + (L.est ? ' · EST' : '') : '');
     el.className = 'slim' + (L ? '' : ' off') + (over ? ' over' : '') + (cam ? ' cam' : '');
   }
+
+  // ================= TRAFFIC · live roadworks, closures & bottlenecks within 5 km of the route · free OSM Overpass =================
+  const TRAF_R = 5000, HZ_ICON = { work: '🚧', closed: '⛔', neck: '⚠' }, HZ_SAY = { work: 'Roadworks', closed: 'Road closed', neck: 'Traffic hazard' };
+  const HZ_ROAD = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road)(_link)?$';
+  const traf = { on: localStorage.getItem('gx_traf') === '1', items: [], byId: new Map(), busy: false, key: undefined, q: null, t: 0, tryT: 0, ep: 0, warned: new Set() };
+  let trafMk = [];
+  const navLine = () => !!(dest && nav && nav.coords && nav.coords.length > 1);
+  function trafPoly() {   // the route ahead (≤ 80 km, a vertex every ~2 km) — or just our own position when not navigating
+    const P = [];
+    if (navLine()) {
+      let run = 0, prev = null;
+      for (let i = Math.max(0, nav.ix || 0); i < nav.coords.length; i++) {
+        const p = { lat: nav.coords[i][1], lon: nav.coords[i][0] };
+        if (prev) run += metres(prev, p);
+        if (!P.length || metres(P[P.length - 1], p) > 2000 || i === nav.coords.length - 1) P.push(p);
+        prev = p; if (run > 80000) { P.push(p); break; }
+      }
+    } else if (last) P.push({ lat: last.lat, lon: last.lon });
+    return P.slice(0, 60);
+  }
+  function routeGrid() {   // ~75 m cells along the whole route, to tell "on my route" hazards from ones merely nearby
+    if (!navLine()) return null;
+    const G = new Set(), C = nav.coords, k = (la, lo) => Math.round(la * 1500) + ':' + Math.round(lo * 1500);
+    for (let i = 1; i < C.length; i++) {
+      const a = C[i - 1], b = C[i], n = Math.max(1, Math.ceil(metres({ lat: a[1], lon: a[0] }, { lat: b[1], lon: b[0] }) / 30));
+      for (let s = 0; s <= n; s++) G.add(k(a[1] + (b[1] - a[1]) * s / n, a[0] + (b[0] - a[0]) * s / n));
+    }
+    return (la, lo) => G.has(k(la, lo));
+  }
+  function onRoute(g, hit) {   // a way counts when ≥ ~80 m of it runs along the route (a crossing side street does not)
+    if (!hit) return false;
+    if (g.length === 1) return hit(g[0][1], g[0][0]);
+    let n = 0, tot = 0;
+    for (let i = 1; i < g.length; i++) {
+      const a = g[i - 1], b = g[i], m = Math.max(1, Math.ceil(metres({ lat: a[1], lon: a[0] }, { lat: b[1], lon: b[0] }) / 30));
+      for (let s = 0; s < m; s++) { tot++; if (hit(a[1] + (b[1] - a[1]) * s / m, a[0] + (b[0] - a[0]) * s / m)) n++; }
+    }
+    return n >= 3 || (tot <= 4 && n >= Math.max(1, tot - 1));
+  }
+  async function trafFetch(force) {
+    if (!traf.on || traf.busy || navigator.onLine === false) return;
+    const now = Date.now(), key = navLine() ? nav : null, changed = traf.key !== key;
+    const fresh = now - traf.t < 600000 && (key || (traf.q && last && metres(traf.q, last) < 3000));   // 10 min, or 3 km moved off-route
+    if (!force && !changed && (fresh || now - traf.tryT < 20000)) return;
+    if (!force && changed && now - traf.tryT < 3000) return;
+    const P = trafPoly(); if (!P.length) return;
+    traf.busy = true; traf.tryT = now; traf.key = key;
+    const A = `(around:${TRAF_R},${P.map(p => p.lat.toFixed(5) + ',' + p.lon.toFixed(5)).join(',')})`;
+    const q = `[out:json][timeout:25];(way["highway"="construction"]${A};way["highway"~"${HZ_ROAD}"]["construction"]${A};` +
+              `way["highway"~"${HZ_ROAD}"]["access"="no"]${A};way["highway"~"${HZ_ROAD}"]["motor_vehicle"="no"]${A};` +
+              `way["highway"~"${HZ_ROAD}"]["vehicle"="no"]${A};node["hazard"]${A};` +
+              `node["traffic_calming"~"^(choker|chicane|island)$"]${A};);out tags geom 600;`;
+    try {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 30000);
+      const r = await fetch(OVP[traf.ep % OVP.length], { method: 'POST', body: 'data=' + encodeURIComponent(q),
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+      clearTimeout(t);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json(), hit = routeGrid(), items = [];
+      for (const e of j.elements || []) {
+        const tg = e.tags || {};
+        if (e.type === 'way' && e.geometry && e.geometry.length > 1) {
+          if (/foot|cycle|path|steps|bridle|track|pedestrian|service|proposed/.test(String(tg.construction || ''))) continue;   // not a driving road
+          const closed = tg.access === 'no' || tg.motor_vehicle === 'no' || tg.vehicle === 'no';
+          const g = e.geometry.map(p => [+p.lon.toFixed(6), +p.lat.toFixed(6)]);
+          items.push({ id: 'w' + e.id, k: closed ? 'closed' : 'work', g, name: tg.name || tg.ref || '' });
+        } else if (e.type === 'node' && isFinite(e.lat) && isFinite(e.lon)) {
+          items.push({ id: 'n' + e.id, k: 'neck', g: [[+e.lon.toFixed(6), +e.lat.toFixed(6)]],
+                       name: String(tg.hazard || tg.traffic_calming || '').replace(/_/g, ' ') });
+        }
+      }
+      for (const it of items) it.on = onRoute(it.g, hit);
+      traf.items = items; traf.byId = new Map(items.map(it => [it.id, it]));
+      traf.q = last ? { lat: last.lat, lon: last.lon } : P[0]; traf.t = Date.now();
+      trafGL();
+      if (force || changed) {
+        const c = k => items.filter(it => it.k === k).length, onN = items.filter(it => it.on).length;
+        status('🚧 TRAFFIC · ' + c('work') + ' roadworks · ' + c('closed') + ' closures · ' + c('neck') + ' hazards within 5 km' +
+               (key ? ' of your route · ' + onN + ' ON ROUTE' : ''));
+        if (key && onN) say(onN + (onN > 1 ? ' traffic hazards' : ' traffic hazard') + ' on your route.');
+      }
+    } catch (e) { traf.ep++; traf.t = 0; }   // busy mirror: try the other one next time
+    traf.busy = false;
+  }
+  function trafGL() {
+    if (!gl || !gl.getSource || !gl.getSource('traf')) return;
+    const F = traf.items.map(it => ({ type: 'Feature', properties: { k: it.k, on: it.on ? 1 : 0 },
+      geometry: it.g.length > 1 ? { type: 'LineString', coordinates: it.g } : { type: 'Point', coordinates: it.g[0] } }));
+    gl.getSource('traf').setData({ type: 'FeatureCollection', features: F });
+    trafMk.forEach(m => m.remove()); trafMk = [];
+    if (!window.maplibregl) return;
+    const pick = [...traf.items].sort((a, b) => (b.on - a.on) || ((b.k === 'closed') - (a.k === 'closed'))).slice(0, 80);
+    trafMk = pick.map(it => {
+      const el = document.createElement('div'); el.className = 'mk-haz' + (it.k === 'closed' ? ' closed' : it.k === 'neck' ? ' neck' : '');
+      el.textContent = HZ_ICON[it.k];
+      return new maplibregl.Marker({ element: el }).setLngLat(it.g[Math.floor(it.g.length / 2)]).addTo(gl);
+    });
+  }
+  function trafTick() {   // 1 Hz: refresh data, alert when approaching a hazard on the route (or dead ahead when not navigating)
+    if (!traf.on) return;
+    trafFetch(false);
+    if (!last || !(S.mode === 'drive' || S.mode === 'offroad')) return;
+    const hd = last.hdg, moving = last.v > 3, navd = navLine();
+    for (const id of traf.warned) {
+      const it = traf.byId.get(id);
+      if (!it || it.g.every(c => metres(last, { lat: c[1], lon: c[0] }) > 2500)) traf.warned.delete(id);
+    }
+    let best = null, bd = navd ? 1000 : 400, bp = null;
+    for (const it of traf.items) {
+      if (traf.warned.has(it.id) || (navd ? !it.on : (it.k === 'neck' || !moving))) continue;
+      let d = Infinity, np = it.g[0];
+      if (it.g.length === 1) d = metres(last, { lat: np[1], lon: np[0] });
+      else for (let i = 1; i < it.g.length; i++) { const s = segDist(last, it.g[i - 1], it.g[i]); if (s < d) { d = s; np = it.g[i]; } }
+      if (d > bd) continue;
+      if (hd != null && moving && d > 40 && Math.abs(wrapPi(course(last, { lat: np[1], lon: np[0] }) - hd)) > (navd ? 1.4 : 0.5)) continue;   // behind us
+      best = it; bd = d; bp = np;
+    }
+    if (!best) return;
+    traf.warned.add(best.id);
+    const crit = best.k === 'closed';
+    beep(crit ? 620 : 880, 0.2, 0.25); setTimeout(() => beep(crit ? 520 : 880, 0.2, 0.25), 260); buzz(crit ? [200, 100, 200, 100, 200] : [150, 80, 150]);
+    say(HZ_SAY[best.k] + ' ahead' + (bd > 60 ? ', ' + sayDist(bd) : '') + (best.name ? ', ' + best.name : '') + '.' + (crit && navd ? ' Consider an alternative route.' : ''));
+    status(HZ_ICON[best.k] + ' ' + HZ_SAY[best.k].toUpperCase() + ' AHEAD · ' + shortDist(bd) + (best.name ? ' · ' + best.name.toUpperCase() : '') + (best.on ? ' · ON ROUTE' : ''));
+  }
+  function trafUI() { $('trafBtn').classList.toggle('on', traf.on); }
+  $('trafBtn').onclick = () => {
+    traf.on = !traf.on; try { localStorage.setItem('gx_traf', traf.on ? '1' : '0'); } catch (e) {}
+    trafUI();
+    if (traf.on) { status('TRAFFIC: loading roadworks, closures & hazards within 5 km ' + (navLine() ? 'of your route' : 'of you') + '…'); traf.key = undefined; trafFetch(true); }
+    else { traf.items = []; traf.byId.clear(); traf.warned.clear(); trafGL(); status('TRAFFIC layer off.'); }
+  };
+  trafUI();
 
   // ================= TRIP FUEL / EV COST (£) =================
   const FUEL_KEY = 'germanese_fuel_v1';
@@ -2225,7 +2411,7 @@
   setInterval(() => {
     const now = Date.now();
     for (const id in crew) if (now - crew[id].seen > 120000) { delete crew[id]; if (crewSel === id) crewSel = null; }
-    navTick(); beacon(false); limTick(); sosWatch();
+    navTick(); beacon(false); limTick(); trafTick(); sosWatch();
     if (anchorOn && anchorAlarm) { beep(880, 0.35, 0.25); setTimeout(() => beep(660, 0.35, 0.25), 420); buzz([400, 150, 400]); }
     if (glOn) glCrew();
     crewUI();
@@ -2262,7 +2448,7 @@
     if (m !== 'offroad' && tipOn) { tipOn = false; $('tipW').classList.remove('on'); }
     liveGPS(); ui();
   }
-  function setUnits(imp) { S.imperial = imp; $('uKm').classList.toggle('on', !imp); $('uMi').classList.toggle('on', imp); savePrefs(); ui(); }
+  function setUnits(imp, manual) { if (manual) S.unitsManual = true; S.imperial = imp; $('uKm').classList.toggle('on', !imp); $('uMi').classList.toggle('on', imp); savePrefs(); ui(); }
   function setView(v) {
     S.view = v; glKick = true; glUser = 0;
     if (v !== 'follow') { camPad = 0; if (gl) try { gl.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); } catch (e) {} }
@@ -2312,7 +2498,7 @@
   };
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
   document.querySelectorAll('.zero').forEach(b => b.onclick = zero);
-  $('uKm').onclick = () => setUnits(false); $('uMi').onclick = () => setUnits(true);
+  $('uKm').onclick = () => setUnits(false, true); $('uMi').onclick = () => setUnits(true, true);
   $('name').oninput = savePrefs;
   $('rtBtn').onclick = () => { retraceOn = !retraceOn; $('retrace').classList.toggle('on', retraceOn); $('rtBtn').classList.toggle('on', retraceOn);
                                $('rtBtn').textContent = retraceOn ? '✕ CLOSE RETRACE' : '⟲ RETRACE STEPS'; ui(); };
@@ -2459,6 +2645,13 @@
   // ---------- Photon place / company / postcode search ----------
   let qT = 0, qAbort = null, qList = [], nomT = 0;
   const UK_BBOX = '-8.6,49.8,1.8,60.9', UK_PC = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i;
+  // postcode / ZIP shapes per GPS-detected country (generic 4–6 digit code elsewhere)
+  const PC_RE = { gb: UK_PC, im: UK_PC, je: UK_PC, gg: UK_PC, us: /\b\d{5}(?:-\d{4})?\b/, pr: /\b\d{5}\b/, ca: /\b[A-Z]\d[A-Z]\s*\d[A-Z]\d\b/i,
+                  nl: /\b\d{4}\s*[A-Z]{2}\b/i, ie: /\b[A-Z]\d{2}\s*[A-Z\d]{4}\b/i, pt: /\b\d{4}-\d{3}\b/, pl: /\b\d{2}-\d{3}\b/, se: /\b\d{3}\s?\d{2}\b/,
+                  br: /\b\d{5}-?\d{3}\b/, jp: /\b\d{3}-\d{4}\b/, ar: /\b[A-Z]\d{4}[A-Z]{3}\b/i };
+  const qCC = () => (REG && REG.cc) || '';
+  const qPC = () => { const cc = qCC(); return cc ? (PC_RE[cc] || /\b\d{4,6}\b/) : UK_PC; };
+  const qBox = b => REG && REG.bbox ? REG.bbox.join(',') : b ? regBox(b.lat, b.lon, 150).join(',') : UK_BBOX;
   const qName = p => p.name || [p.housenumber, p.street].filter(Boolean).join(' ') || p.postcode || 'UNNAMED PLACE';
   function qShow(F, q) {
     const el = $('qRes');
@@ -2479,13 +2672,19 @@
     if (qAbort) qAbort.abort();
     qAbort = new AbortController();
     const sig = qAbort.signal, c = gl && glOn ? gl.getCenter() : null, b = last || pts[pts.length - 1] || (c ? { lat: c.lat, lon: c.lng } : null);
-    let u = 'https://photon.komoot.io/api/?limit=8&lang=en&bbox=' + UK_BBOX + '&q=' + encodeURIComponent(v);
+    // region-scoped: biased to the user's position, filtered to the GPS-detected country (UK box until the first detection)
+    const cc = qCC(), box = qBox(b);
+    let u = 'https://photon.komoot.io/api/?limit=' + (cc ? 15 : 8) + '&lang=en' + (cc ? '' : '&bbox=' + UK_BBOX) + '&q=' + encodeURIComponent(v);
     if (b) u += '&lat=' + b.lat.toFixed(4) + '&lon=' + b.lon.toFixed(4) + '&location_bias_scale=0.6&zoom=14';
     let F = [], ok = false;
-    try { const j = await (await fetch(u, { signal: sig })).json(); F = j.features || []; ok = true; }
+    try {
+      const j = await (await fetch(u, { signal: sig })).json(); F = j.features || []; ok = true;
+      if (cc) { const L = F.filter(f => String((f.properties || {}).countrycode || '').toLowerCase() === cc); F = (L.length ? L : F).slice(0, 8); }
+    }
     catch (e) { if (e.name === 'AbortError') return; }
-    // UK house number / postcode: fall back to (and merge) Nominatim when Photon is thin or misses it
-    const pc = v.match(UK_PC), hn = v.match(/^\s*(\d+[a-z]?)\b\s+\D/i);
+    // house number / postcode / ZIP: fall back to (and merge) Nominatim when Photon is thin or misses it
+    let pc = v.match(qPC()); const hn = v.match(/^\s*(\d+[a-z]?)\b\s+\D/i);
+    if (pc && hn && pc.index === 0) pc = null;   // "12345 Main St" is a house number, not a ZIP
     const hit = f => { const p = f.properties || {};
       return (!pc || String(p.postcode || '').replace(/\s/g, '').toUpperCase() === pc[0].replace(/\s/g, '').toUpperCase()) &&
              (!hn || String(p.housenumber || '').toLowerCase() === hn[1].toLowerCase()); };
@@ -2494,8 +2693,8 @@
         const w = nomT + 1100 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w));   // Nominatim policy: ≤ 1 req/s
         if (sig.aborted) return;
         nomT = Date.now();
-        const nu = 'https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&limit=6&countrycodes=gb&accept-language=en&viewbox=' +
-                   UK_BBOX + '&q=' + encodeURIComponent(v);
+        const nu = 'https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&limit=6&countrycodes=' + (cc || 'gb') +
+                   '&accept-language=en&viewbox=' + box + '&q=' + encodeURIComponent(v);
         const nj = await (await fetch(nu, { signal: sig })).json(); ok = true;
         const N = (nj.features || []).map(f => { const p = f.properties || {}, a = p.address || {};
           return { type: 'Feature', geometry: f.geometry, properties: {
