@@ -262,6 +262,19 @@
   #camBox canvas { width:100%; display:block; aspect-ratio:16/9; background:#000; }
   #camTag { position:absolute; left:6px; bottom:4px; font:700 11px sans-serif; color:var(--gd); text-shadow:0 0 3px #000; }
   #camTag.warn { color:#E10600; }
+@media (orientation: portrait) {
+  .map-wrap, #mapBox, #map, #mapCanvas {
+    min-height: 44vh !important;
+    height: 44vh !important;
+    flex-shrink: 0 !important;
+  }
+  video {
+    object-fit: cover !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -2629,6 +2642,10 @@
 
   requestAnimationFrame(loop);
 })();
+window.addEventListener('orientationchange', () => {
+  setTimeout(() => { if (window.map && map.resize) map.resize(); }, 250);
+});
+
 </script>
 </body>
 </html>
