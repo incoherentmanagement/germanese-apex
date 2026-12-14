@@ -2207,16 +2207,17 @@ const _ADMIN_PASS  = '9482';
     for (const k in crew) delete crew[k];
     crewSel = null; glCrew(); liveGPS(); crewMsg('Crew link closed. Your location is no longer shared.'); crewUI();
   }
-  // ================= LIVE TO PC · 10 Hz encrypted uplink (same CREW LINK room → GermaneseApex.py / explorer_map.py) =================
-  const LIVE_HZ = 10;
-  let liveOn = false, liveTmr = null, liveBusy = false, liveSeq = 0, liveCnt = 0, liveRate = 0, liveRateT = 0;
+  // ================= LIVE TO PC · 1 packet / 1.5 s encrypted uplink (same CREW LINK room → convoy_and_modes.py) =================
+  // GPS only updates at ~1 Hz and the PC dead-reckons along speed + heading at 60 FPS, so 1.5 s keeps the relay well under its rate limit.
+  const LIVE_GAP_MS = 1500, LIVE_HZ = +(1000 / LIVE_GAP_MS).toFixed(2), LIVE_BACKOFF_MS = 10000;
+  let liveOn = false, liveTmr = null, liveBusy = false, liveSeq = 0, liveHold = 0, liveHoldTmr = null;
   function gearEst(rpm, kmh) {   // rough gear from km/h per 1000 rpm (only when OBD rpm is live)
     if (kmh == null || kmh < 4) return 0; if (!rpm || rpm < 700) return null;
     const r = kmh / rpm * 1000, T = [8, 14, 21, 28, 35, 42]; let gi = 0;
     T.forEach((t, i) => { if (Math.abs(Math.log(r / t)) < Math.abs(Math.log(r / T[gi]))) gi = i; });
     return gi + 1;
   }
-  function livePkt() {   // dead-reckons between ~1 Hz GPS fixes so the PC map glides at 10 Hz
+  function livePkt() {   // dead-reckons from the last GPS fix to send time; the PC extrapolates on from there
     const h = myHdg(), v = last.v || 0, dt = clamp((performance.now() - last.rt) / 1000, 0, 1.5);
     let lat = last.lat, lon = last.lon;
     if (h != null && v > 1.5) { const d = v * dt, hr = h * rad; lat += d * Math.cos(hr) / 111320; lon += d * Math.sin(hr) / (111320 * Math.cos(last.lat * rad)); }
@@ -2230,30 +2231,40 @@ const _ADMIN_PASS  = '9482';
   async function liveTick() {
     if (!liveOn) return;
     if (!mq) return liveStop('CREW LINK closed — LIVE TO PC stopped.');
-    const now = performance.now();
-    if (now - liveRateT >= 1000) { liveRate = Math.round(liveCnt * 1000 / (now - liveRateT)); liveCnt = 0; liveRateT = now; liveUI(); }
+    if (performance.now() < liveHold) return;                 // backing off after a refused publish (HTTP 429 / rate limit)
     if (!mqOk || !last || !crewKey || liveBusy) return;
     liveBusy = true;
-    try { mq.publish(crewTopic + '/' + crewId, await seal(livePkt()), { qos: 0 }); liveCnt++; } catch (e) {}
+    try {
+      const me = mq;
+      me.publish(crewTopic + '/' + crewId, await seal(livePkt()), { qos: 0 }, err => { if (err && me === mq) liveBackoff(err); });
+    } catch (e) { liveBackoff(e); }
     liveBusy = false;
   }
+  function liveBackoff(e) {   // pause 10 s, then resume cleanly at the normal 1.5 s cadence
+    const msg = String(e && (e.message || e.code) || e || 'refused');
+    liveHold = performance.now() + LIVE_BACKOFF_MS; liveUI();
+    status('LIVE TO PC · relay ' + (/429|too many|rate/i.test(msg) ? 'rate-limited (429)' : 'error: ' + msg) + ' — pausing 10 s');
+    clearTimeout(liveHoldTmr);
+    liveHoldTmr = setTimeout(() => { liveHold = 0; liveUI(); if (liveOn) status('LIVE TO PC · resumed · 1 packet / 1.5 s'); }, LIVE_BACKOFF_MS);
+  }
   function liveStart() {
-    liveOn = true; liveSeq = 0; liveCnt = 0; liveRate = 0; liveRateT = performance.now();
-    clearInterval(liveTmr); liveTmr = setInterval(liveTick, 1000 / LIVE_HZ); liveUI();
-    status('LIVE TO PC · streaming ' + LIVE_HZ + ' Hz to room ' + X.room + ' · AES-256-GCM');
+    liveOn = true; liveSeq = 0; liveHold = 0; clearTimeout(liveHoldTmr);
+    clearInterval(liveTmr); liveTmr = setInterval(liveTick, LIVE_GAP_MS); liveUI(); liveTick();
+    status('LIVE TO PC · 1 packet / 1.5 s to room ' + X.room + ' · AES-256-GCM');
   }
   function liveStop(why) {
-    liveOn = false; clearInterval(liveTmr); liveTmr = null; liveUI();
+    liveOn = false; clearInterval(liveTmr); liveTmr = null; liveHold = 0; clearTimeout(liveHoldTmr); liveUI();
     status(why || 'LIVE TO PC stopped.'); if (mq && mqOk) beacon(true);
   }
   function liveUI() {
     const b = $('liveBtn'), g = $('liveBadge'); if (!b || !g) return;
     b.classList.toggle('on', liveOn); b.textContent = liveOn ? 'LIVE TO PC ■' : 'LIVE TO PC';
-    g.classList.toggle('on', liveOn); g.classList.toggle('warn', liveOn && !(mqOk && last));
-    g.textContent = !liveOn ? '' : !mqOk ? 'PC LINK • RECONNECTING' : !last ? 'PC LINK • NO GPS FIX' : 'PC LINKED • ' + (liveRate || LIVE_HZ) + 'Hz';
+    const held = liveOn && performance.now() < liveHold;
+    g.classList.toggle('on', liveOn); g.classList.toggle('warn', liveOn && (held || !(mqOk && last)));
+    g.textContent = !liveOn ? '' : held ? 'PC LINK • BACKOFF 10s' : !mqOk ? 'PC LINK • RECONNECTING' : !last ? 'PC LINK • NO GPS FIX' : 'PC LINKED • 1/1.5s';
   }
   async function beacon(force) {
-    if (liveOn || !mq || !mqOk || !last || !crewKey) return;   // the 10 Hz LIVE TO PC stream already carries the beacon
+    if (liveOn || !mq || !mqOk || !last || !crewKey) return;   // the LIVE TO PC stream already carries the beacon
     const now = Date.now(); if (!force && now - beaconT < (last.v > 2 ? 2000 : 4000)) return;
     beaconT = now;
     const h = myHdg();
