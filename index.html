@@ -278,6 +278,25 @@
   body.navmode #rtOpts button { background:rgba(7,9,13,.92); }
   #camTag { position:absolute; left:6px; bottom:4px; font:700 11px sans-serif; color:var(--gd); text-shadow:0 0 3px #000; }
   #camTag.warn { color:#E10600; }
+  /* ---- ROUTE VIEWER (recorded sessions / imports — fully separate from the live nav map) ---- */
+  #rv { position:fixed; inset:0; z-index:100000; display:none; flex-direction:column; gap:6px; background:#07090D; color:var(--tx);
+        padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px); }
+  #rv.on { display:flex; }
+  .rvTop { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .rvTop b { color:var(--gd); letter-spacing:.2em; font-size:14px; }
+  .rvTop small { display:block; color:var(--tx); font-size:9px; letter-spacing:.24em; margin-top:2px; }
+  .rvRow { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  #rvSrc { flex:1; min-width:0; height:34px; background:var(--pan); color:var(--wh); border:1px solid var(--line); font:inherit; font-size:11px; border-radius:0; }
+  #rvImp { position:relative; display:inline-flex; align-items:center; cursor:pointer; overflow:hidden; }
+  #rvFile { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  .rvWrap { position:relative; flex:1; min-height:200px; border:1px solid var(--line); overflow:hidden; }
+  #rvC { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+  #rvHud { position:absolute; left:6px; top:4px; right:40px; font:700 10px sans-serif; color:var(--tx); letter-spacing:.08em; pointer-events:none; text-shadow:0 0 3px #000; }
+  .rvPill { border-radius:999px !important; }
+  .rvPill.on { color:#000 !important; background:var(--gd) !important; border-color:var(--gd) !important; }
+  #rvScrub { width:100%; margin:0; accent-color:var(--gd); }
+  #rvRead { font:700 12px ui-monospace, Consolas, monospace; color:var(--wh); font-variant-numeric:tabular-nums; min-height:15px; }
+  #rvMsg { font-size:10px; letter-spacing:.08em; min-height:12px; }
 @media (orientation: portrait) {
   .map-wrap, #mapBox, #map, #mapCanvas {
     min-height: 44vh !important;
@@ -421,10 +440,31 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
   <button class="chip slate" id="slateBtn">🎬 SLATE SYNC</button>
   <button class="chip" id="camBtn">CAM SCAN</button>
   <button class="chip" id="kfBtn">KEYFRAMES ⤓</button>
+  <button class="chip" id="rvBtn">ROUTE VIEWER</button>
   <button class="chip" data-rig="WINDSCREEN">WINDSCREEN</button><button class="chip" data-rig="BUMPER MIC">BUMPER MIC</button><button class="chip" data-rig="CHASE DRONE">CHASE DRONE</button><button class="chip" data-rig="POV">POV</button>
 </div>
 <div id="camBox"><canvas id="camC" width="320" height="180"></canvas><span id="camTag">CAM SCAN · --</span></div>
 <video id="camV" playsinline muted style="display:none"></video>
+<div id="rv" role="dialog" aria-modal="true" aria-label="Recorded route viewer">
+  <div class="rvTop">
+    <b>ROUTE VIEWER<small>RECORDED TRAILS · OFFLINE · NOT LIVE GPS</small></b>
+    <button class="chip" id="rvClose">CLOSE ✕</button>
+  </div>
+  <div class="rvRow">
+    <select id="rvSrc" aria-label="Saved session"></select>
+    <label class="chip" id="rvImp">IMPORT .CSV / .GPX<input type="file" id="rvFile" accept=".csv,.gpx"></label>
+  </div>
+  <div class="rvWrap"><canvas id="rvC"></canvas><div id="rvHud"></div></div>
+  <div class="rvRow">
+    <div class="seg"><button class="chip on" data-rvc="speed">SPEED</button><button class="chip" data-rvc="g">G-FORCE</button><button class="chip" data-rvc="elev">ELEV</button></div>
+    <button class="chip rvPill" id="rvExag">ALTITUDE: 1:1</button>
+    <button class="chip on" id="rv3d">3D</button>
+    <button class="chip" id="rvReset">RESET</button>
+  </div>
+  <input type="range" id="rvScrub" min="0" max="0" value="0" step="1" aria-label="Scrub along route">
+  <div id="rvRead">—</div>
+  <div id="rvMsg">Select a saved session or import a .CSV / .GPX export. 1 finger pan · pinch zoom · twist rotate · 2-finger drag tilt · tap route to inspect.</div>
+</div>
 <div id="slateFx"></div>
 
 <div class="modes">
@@ -1144,6 +1184,13 @@ const _ADMIN_PASS  = '9482';
     pts = []; org = null; dist = 0; vmax = 0; steps = 0; gain = 0; maxAlt = null; elBase = 0; stepTimes = []; altRef = null;
     waveMax = 0; maxTilt = 0;
     storedPending = null; mapCache = null; cam.ready = false; lastSaveN = 0;
+    try {   // archive the outgoing session for the ROUTE VIEWER (newest first, max 6, shrinks if storage is full)
+      const cur = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (cur && cur.pts && cur.pts.length > 4) {
+        const ARC = 'gx_route_archive_v1', A = JSON.parse(localStorage.getItem(ARC) || '[]'); cur.saved = Date.now(); A.unshift(cur); A.length = Math.min(A.length, 6);
+        while (A.length) { try { localStorage.setItem(ARC, JSON.stringify(A)); break; } catch (e) { A.pop(); } }
+      }
+    } catch (e) {}
     try { localStorage.removeItem(KEY); } catch (e) {}
     $('resume').classList.remove('on');
   }
@@ -3192,27 +3239,44 @@ const _ADMIN_PASS  = '9482';
     requestAnimationFrame(step);
     status('🎬 SLATE #' + slates.length + ' @ ' + new Date(r.ts).toISOString().slice(11, 23) + ' — logged in CSV (event=SLATE).');
   };
-  $('clr').addEventListener('click', () => { if (!pts.length) { slates.length = 0; localStorage.removeItem('gx_slates'); kfs.length = 0; } });
+  $('clr').addEventListener('click', () => { if (!pts.length) { slates.length = 0; localStorage.removeItem('gx_slates'); kfs.length = 0; kfJpgN = 0; } });
 
-  // ================= CAM SCAN (rear camera 320×180) =================
+  // ================= CAM SCAN (rear camera 1080p capture · 320×180 analysis · 1280×720 keyframes) =================
   const camV = $('camV'), camC = $('camC'), camX = camC.getContext('2d', { willReadFrequently: true });
   const CW = 320, CH = 180, FOCAL = 260, LAMP_SEP = 1.5, CAM_H = 1.2;   // px focal for ~63° HFOV; tail-lamp spacing m; mount height m
-  let camOn = false, camStream = null, camT = 0, kfT = 0, kfPrev = null, camWarnT = 0;
+  const KW = 1280, KH = 720, KQ = 0.88, KF_JPG_MAX = 240;                 // hi-res keyframe stills for PC 3D reconstruction (memory-capped)
+  const kfC = document.createElement('canvas'); kfC.width = KW; kfC.height = KH;
+  const kfX = kfC.getContext('2d'); kfX.imageSmoothingQuality = 'high';
+  const CAM_CONS = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30 } };
+  let camOn = false, camStream = null, camT = 0, kfT = 0, kfPrev = null, camWarnT = 0, kfJpgN = 0;
+  async function camFocus() {   // continuous AF/AE so the lens locks on the road ahead, not the windscreen glass; silently ignored where unsupported
+    const tr = camStream && camStream.getVideoTracks()[0]; if (!tr || !tr.applyConstraints) return;
+    let caps = {}; try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (e) {}
+    const okF = !caps.focusMode || caps.focusMode.includes('continuous'), okE = !caps.exposureMode || caps.exposureMode.includes('continuous');
+    try { await tr.applyConstraints({ advanced: [okF ? { focusMode: 'continuous' } : {}, okE ? { exposureMode: 'continuous' } : {}] }); }
+    catch (e) {
+      try { if (okF) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e2) {}
+      try { if (okE) await tr.applyConstraints({ advanced: [{ exposureMode: 'continuous' }] }); } catch (e3) {}
+    }
+  }
   function camStop() {
     camOn = false; if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null;
     $('camBox').classList.remove('on'); $('camBtn').classList.remove('on'); status('CAM SCAN off · ' + kfs.length + ' keyframes held.');
   }
   async function camStart() {
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 180 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 15, max: 20 } } });
-      camV.srcObject = camStream; await camV.play(); camOn = true;
-      $('camBox').classList.add('on'); $('camBtn').classList.add('on'); status('CAM SCAN live — point the rear camera through the windscreen.');
+      try { camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: CAM_CONS }); }
+      catch (e) { if (e && e.name === 'NotAllowedError') throw e;   // over-constrained on older phones → let the browser pick
+        camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } }); }
+      camV.srcObject = camStream; await camV.play(); camOn = true; camFocus();
+      $('camBox').classList.add('on'); $('camBtn').classList.add('on');
+      status('CAM SCAN live ' + (camV.videoWidth || '?') + '×' + (camV.videoHeight || '?') + ' · continuous AF — point the rear camera through the windscreen.');
       requestAnimationFrame(camLoop);
     } catch (e) { status('CAM SCAN: camera unavailable (' + (e.name || e) + ').'); }
   }
   $('camBtn').onclick = () => camOn ? camStop() : camStart();
   function camFit() {   // re-assert 16:9 after rotating the phone; the canvas crop handles whatever the camera delivers
-    if (camOn && camStream) { const tr = camStream.getVideoTracks()[0]; if (tr && tr.applyConstraints) tr.applyConstraints({ aspectRatio: { ideal: 16 / 9 } }).catch(() => {}); }
+    if (camOn && camStream) { const tr = camStream.getVideoTracks()[0]; if (tr && tr.applyConstraints) tr.applyConstraints(CAM_CONS).then(camFocus, () => {}); }
     if (gl) try { gl.resize(); } catch (e) {}
   }
   window.addEventListener('orientationchange', () => setTimeout(camFit, 300));
@@ -3280,19 +3344,259 @@ const _ADMIN_PASS  = '9482';
       const k = { t: new Date().toISOString(), lat: +last.lat.toFixed(7), lon: +last.lon.toFixed(7), alt: last.alt == null ? null : +last.alt.toFixed(1),
                   kmh: +(v * 3.6).toFixed(1), hdg: hdg == null ? null : +hdg.toFixed(1), road_w_m: +a.roadW.toFixed(2), edge_l: a.edgeL, edge_r: a.edgeR,
                   lead_m: a.lead ? +a.lead.toFixed(1) : null, brake: a.brake, prop_l: a.propL, prop_r: a.propR, rec: !!S.rec };
-      if (kfs.length % 5 === 0) { try { k.jpg = camC.toDataURL('image/jpeg', 0.5); } catch (e) {} }
-      kfs.push(k); if (kfs.length > 7200) kfs.shift();
+      if (kfs.length % 5 === 0) {   // crisp 1280×720 still straight from the full-res stream (centre-cropped 16:9)
+        try {
+          const ks = Math.max(KW / vw, KH / vh), kw = KW / ks, kh = KH / ks;
+          kfX.drawImage(camV, (vw - kw) / 2, (vh - kh) / 2, kw, kh, 0, 0, KW, KH);
+          k.jpg = kfC.toDataURL('image/jpeg', KQ); kfJpgN++;
+          if (kfJpgN > KF_JPG_MAX) { const o = kfs.find(q => q.jpg); if (o) { delete o.jpg; kfJpgN--; } }
+        } catch (e) {}
+      }
+      kfs.push(k); if (kfs.length > 7200) { const o = kfs.shift(); if (o.jpg) kfJpgN--; }
     }
   }
   $('kfBtn').onclick = () => {
     if (!kfs.length) return status('No CAM SCAN keyframes yet — enable CAM SCAN while driving.');
     save('export_keyframes.json', JSON.stringify({ v: 1, creator: 'Germanese Apex Mobile (@THEGERMANESECPT)', session: $('name').value || '', rig: rigTags,
-      camera: { w: CW, h: CH, focal_px: FOCAL, mount_h_m: CAM_H }, slates: slates.map(s => new Date(s.ts).toISOString()), keyframes: kfs }), 'application/json');
+      camera: { w: CW, h: CH, focal_px: FOCAL, mount_h_m: CAM_H, src_w: camV.videoWidth || null, src_h: camV.videoHeight || null,
+                jpg_w: KW, jpg_h: KH, jpg_focal_px: FOCAL * KW / CW, jpg_quality: KQ, jpg_every_n: 5 }, slates: slates.map(s => new Date(s.ts).toISOString()), keyframes: kfs }), 'application/json');
   };
 
   requestAnimationFrame(loop);
 })();
 
+</script>
+<script>
+/* ===== ROUTE VIEWER — recorded sessions / CSV / GPX on an unlocked 3D/2D canvas (never touches the live nav map) ===== */
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = 'germanese_apex_route_v2', ARC = 'gx_route_archive_v1', rad = Math.PI / 180, R = 6371008.8, PH = 58, RAMP = 24;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+  const rv = $('rv'), cv = $('rvC'), cx = cv.getContext('2d');
+  const V = { pts: [], S: [], st: null, name: '', col: 'speed', exag: 1, d3: true, yaw: 0, pitch: 55 * rad, s: 1, ox: 0, oy: 0, idx: 0, W: 1, H: 1, dpr: 1, rq: false };
+  const msg = t => { $('rvMsg').textContent = t; };
+  const rampCol = i => 'hsl(' + Math.round(220 - 220 * i / (RAMP - 1)) + ',100%,55%)';
+  const nice = m => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(m, 1e-3)))), f = m / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
+
+  // ---------- sources ----------
+  let SRC = [];
+  function fillSel() {
+    SRC = [];
+    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.pts && s.pts.length > 1) SRC.push({ label: 'CURRENT · ' + (s.name || 'UNNAMED') + ' · ' + s.pts.length + ' PTS', s }); } catch (e) {}
+    try { for (const s of JSON.parse(localStorage.getItem(ARC) || '[]') || []) if (s && s.pts && s.pts.length > 1)
+      SRC.push({ label: new Date(s.saved || s.pts[0][0]).toLocaleString() + ' · ' + (s.name || 'UNNAMED') + ' · ' + s.pts.length + ' PTS', s }); } catch (e) {}
+    const sel = $('rvSrc'); sel.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = SRC.length ? '— SAVED SESSIONS (' + SRC.length + ') —' : '— NO SAVED SESSIONS — IMPORT A FILE —'; sel.appendChild(o0);
+    SRC.forEach((x, i) => { const o = document.createElement('option'); o.value = i; o.textContent = x.label; sel.appendChild(o); });
+  }
+  const fromStored = s => s.pts.map(a => ({ t: a[0], lat: a[1], lon: a[2], alt: a[3], kmh: a[4], g: a[5] == null && a[6] == null ? null : Math.hypot(a[5] || 0, a[6] || 0) }));
+  function parseCSV(txt) {
+    const L = txt.split(/\r?\n/).filter(l => l.trim()); if (L.length < 2) return [];
+    const dl = (L[0].match(/;/g) || []).length > (L[0].match(/,/g) || []).length ? ';' : L[0].includes('\t') && !L[0].includes(',') ? '\t' : ',';
+    const sp = l => l.split(dl).map(c => c.trim().replace(/^"|"$/g, ''));
+    const H = sp(L[0]).map(h => h.toLowerCase()), f = (...n) => H.findIndex(h => n.includes(h));
+    const iLat = f('lat', 'latitude'), iLon = f('lon', 'lng', 'long', 'longitude'), iAlt = f('alt_m', 'alt', 'altitude', 'altitude_m', 'ele', 'elevation'),
+          iKmh = f('speed_kmh', 'kmh', 'speed_km/h', 'speed (km/h)'), iMs = f('speed', 'speed_ms', 'speed_m/s'), iGx = f('gx'), iGy = f('gy'),
+          iT = f('timestamp', 'time', 'datetime', 'date'), iEv = f('event');
+    if (iLat < 0 || iLon < 0) throw new Error('CSV needs lat / lon columns');
+    const out = [];
+    for (let k = 1; k < L.length; k++) {
+      const c = sp(L[k]); if (iEv >= 0 && c[iEv]) continue;   // skip SLATE marker rows
+      const lat = num(c[iLat]), lon = num(c[iLon]); if (lat == null || lon == null || (lat === 0 && lon === 0)) continue;
+      const gx = iGx >= 0 ? num(c[iGx]) : null, gy = iGy >= 0 ? num(c[iGy]) : null, ms = iMs >= 0 ? num(c[iMs]) : null;
+      const tt = iT >= 0 ? (isFinite(+c[iT]) ? +c[iT] : Date.parse(c[iT])) : NaN;
+      out.push({ t: isFinite(tt) ? tt : null, lat, lon, alt: iAlt >= 0 ? num(c[iAlt]) : null,
+                 kmh: iKmh >= 0 ? num(c[iKmh]) : ms != null ? ms * 3.6 : null, g: gx != null || gy != null ? Math.hypot(gx || 0, gy || 0) : null });
+    }
+    return out;
+  }
+  function parseGPX(txt) {
+    const d = new DOMParser().parseFromString(txt, 'application/xml');
+    if (d.getElementsByTagName('parsererror').length) throw new Error('GPX could not be read');
+    const tx = (el, n) => { const e = el.getElementsByTagNameNS('*', n)[0] || el.getElementsByTagName(n)[0]; return e ? e.textContent : null; };
+    let nodes = [...d.getElementsByTagNameNS('*', 'trkpt')]; if (!nodes.length) nodes = [...d.getElementsByTagNameNS('*', 'rtept')];
+    return nodes.map(p => {
+      const sp = num(tx(p, 'speed')), gx = num(tx(p, 'gx')), gy = num(tx(p, 'gy')), t = Date.parse(tx(p, 'time') || '');
+      return { t: isFinite(t) ? t : null, lat: num(p.getAttribute('lat')), lon: num(p.getAttribute('lon')), alt: num(tx(p, 'ele')),
+               kmh: sp != null ? sp * 3.6 : null, g: gx != null || gy != null ? Math.hypot(gx || 0, gy || 0) : null };
+    }).filter(p => p.lat != null && p.lon != null);
+  }
+
+  // ---------- load / normalise ----------
+  function load(arr, name) {
+    arr = arr.filter(p => isFinite(p.lat) && isFinite(p.lon));
+    if (arr.length < 2) return msg('Not enough GPS points in ' + name + '.');
+    if (arr.length > 30000) { const k = Math.ceil(arr.length / 30000); arr = arr.filter((p, i) => i % k === 0 || i === arr.length - 1); }
+    const o = arr[0], kx = rad * R * Math.cos(o.lat * rad), ky = rad * R;
+    let la = null, cd = 0, climb = 0, gmax = 0, hasG = false, prev = null;
+    const st = { amin: Infinity, amax: -Infinity, xmin: Infinity, xmax: -Infinity, ymin: Infinity, ymax: -Infinity };
+    for (const p of arr) {
+      if (p.alt == null || !isFinite(p.alt)) p.alt = la == null ? 0 : la; la = p.alt;
+      p.x = (p.lon - o.lon) * kx; p.y = (p.lat - o.lat) * ky;
+      if (prev) {
+        const dd = Math.hypot(p.x - prev.x, p.y - prev.y); cd += dd; if (p.alt > prev.alt) climb += p.alt - prev.alt;
+        if (p.kmh == null && p.t && prev.t && p.t > prev.t) p.kmh = dd / ((p.t - prev.t) / 1000) * 3.6;
+      }
+      if (p.kmh == null || !isFinite(p.kmh)) p.kmh = prev ? prev.kmh : 0;
+      p.cd = cd; if (p.g != null) { hasG = true; gmax = Math.max(gmax, p.g); }
+      st.amin = Math.min(st.amin, p.alt); st.amax = Math.max(st.amax, p.alt);
+      st.xmin = Math.min(st.xmin, p.x); st.xmax = Math.max(st.xmax, p.x); st.ymin = Math.min(st.ymin, p.y); st.ymax = Math.max(st.ymax, p.y);
+      prev = p;
+    }
+    const sp = arr.map(p => p.kmh).sort((a, b) => a - b);
+    Object.assign(st, { dist: cd, climb, gmax, hasG, vmax: sp[sp.length - 1], vs: Math.max(5, sp[Math.floor(sp.length * 0.98)]), amid: (st.amin + st.amax) / 2,
+                        cx: (st.xmin + st.xmax) / 2, cy: (st.ymin + st.ymax) / 2 });
+    V.pts = arr; V.st = st; V.name = name; V.idx = 0;
+    const sc = $('rvScrub'); sc.max = arr.length - 1; sc.value = 0;
+    if (V.col === 'g' && !hasG) msg('No G-force data in ' + name + ' — colouring by speed.'); else msg('Loaded ' + name + ' · ' + arr.length + ' points.');
+    resize(); fit(); readout();
+  }
+
+  // ---------- camera / projection ----------
+  function fit() {
+    const st = V.st; if (!st) return;
+    V.s = Math.min(V.W, V.H - PH) * 0.8 / Math.max(st.xmax - st.xmin, st.ymax - st.ymin, 20);
+    V.ox = 0; V.oy = -PH / 2; V.yaw = 0; V.pitch = V.d3 ? 55 * rad : 0; draw();
+  }
+  function proj(x, y, alt) {
+    const st = V.st, X = x - st.cx, Y = y - st.cy, Z = (alt - st.amid) * V.exag;
+    const c = Math.cos(V.yaw), s = Math.sin(V.yaw), xr = X * c - Y * s, yr = X * s + Y * c;
+    return [V.W / 2 + V.ox + xr * V.s, V.H / 2 + V.oy - (yr * Math.cos(V.pitch) + Z * Math.sin(V.pitch)) * V.s];
+  }
+  function resize() {
+    V.dpr = Math.min(3, window.devicePixelRatio || 1); V.W = Math.max(1, cv.clientWidth); V.H = Math.max(1, cv.clientHeight);
+    cv.width = Math.round(V.W * V.dpr); cv.height = Math.round(V.H * V.dpr); draw();
+  }
+  const draw = () => { if (!V.rq) { V.rq = true; requestAnimationFrame(render); } };
+  function val(p) {
+    const st = V.st;
+    if (V.col === 'g' && st.hasG) return (p.g || 0) / Math.max(0.05, st.gmax);
+    if (V.col === 'elev') return (p.alt - st.amin) / Math.max(1, st.amax - st.amin);
+    return p.kmh / st.vs;
+  }
+
+  // ---------- render ----------
+  function render() {
+    V.rq = false; const W = V.W, H = V.H;
+    cx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); cx.fillStyle = '#05070a'; cx.fillRect(0, 0, W, H);
+    const P = V.pts, n = P.length, st = V.st;
+    if (n < 2) { $('rvHud').textContent = 'NO ROUTE LOADED'; return; }
+    // ground grid at the lowest altitude
+    const step = nice(90 / V.s), x0 = Math.floor((st.xmin - step) / step) * step, y0 = Math.floor((st.ymin - step) / step) * step, x1 = st.xmax + step, y1 = st.ymax + step;
+    if ((x1 - x0) / step < 300 && (y1 - y0) / step < 300) {
+      cx.strokeStyle = 'rgba(120,140,170,.13)'; cx.lineWidth = 1; cx.beginPath();
+      for (let x = x0; x <= x1; x += step) { const a = proj(x, y0, st.amin), b = proj(x, y1, st.amin); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
+      for (let y = y0; y <= y1; y += step) { const a = proj(x0, y, st.amin), b = proj(x1, y, st.amin); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); }
+      cx.stroke();
+    }
+    const S = V.S = P.map(p => proj(p.x, p.y, p.alt)), tilt = V.pitch > 0.05 && st.amax - st.amin > 0.5;
+    if (tilt) {   // ground shadow + elevation drop lines give the climbs real depth
+      const G = P.map(p => proj(p.x, p.y, st.amin));
+      cx.strokeStyle = 'rgba(150,160,180,.22)'; cx.lineWidth = 1.5; cx.beginPath(); G.forEach((g, i) => i ? cx.lineTo(g[0], g[1]) : cx.moveTo(g[0], g[1])); cx.stroke();
+      const k = Math.max(1, Math.ceil(n / 160)); cx.strokeStyle = 'rgba(150,160,180,.12)'; cx.lineWidth = 1; cx.beginPath();
+      for (let i = 0; i < n; i += k) { cx.moveTo(G[i][0], G[i][1]); cx.lineTo(S[i][0], S[i][1]); } cx.stroke();
+    }
+    const paths = Array.from({ length: RAMP }, () => new Path2D());
+    for (let i = 1; i < n; i++) { const b = clamp(Math.round(val(P[i]) * (RAMP - 1)), 0, RAMP - 1); paths[b].moveTo(S[i - 1][0], S[i - 1][1]); paths[b].lineTo(S[i][0], S[i][1]); }
+    cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.lineWidth = 3.2; paths.forEach((pa, b) => { cx.strokeStyle = rampCol(b); cx.stroke(pa); });
+    const dot = (q, c, r) => { cx.fillStyle = c; cx.beginPath(); cx.arc(q[0], q[1], r, 0, 7); cx.fill(); };
+    dot(S[0], '#00E676', 5); dot(S[n - 1], '#E10600', 5);
+    const q = S[V.idx], pi = P[V.idx];
+    if (tilt) { const g = proj(pi.x, pi.y, st.amin); cx.setLineDash([3, 3]); cx.strokeStyle = '#FFC800'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(g[0], g[1]); cx.lineTo(q[0], q[1]); cx.stroke(); cx.setLineDash([]); }
+    cx.strokeStyle = '#FFC800'; cx.lineWidth = 2; cx.beginPath(); cx.arc(q[0], q[1], 9, 0, 7); cx.stroke(); dot(q, '#FFC800', 3);
+    // north arrow (follows yaw + tilt)
+    const c0 = proj(st.cx, st.cy, st.amin), c1 = proj(st.cx, st.cy + 100, st.amin), na = Math.atan2(c1[0] - c0[0], -(c1[1] - c0[1]));
+    cx.save(); cx.translate(W - 20, 22); cx.rotate(na); cx.fillStyle = '#E10600'; cx.beginPath(); cx.moveTo(0, -12); cx.lineTo(6, 6); cx.lineTo(0, 2); cx.lineTo(-6, 6); cx.closePath(); cx.fill();
+    cx.restore(); cx.fillStyle = '#fff'; cx.font = '700 9px sans-serif'; cx.textAlign = 'center'; cx.fillText('N', W - 20, 42); cx.textAlign = 'left';
+    // elevation (cyan) + speed (gold) profile strip with scrub cursor
+    const py = H - PH, pw = W - 16, ar = Math.max(1, st.amax - st.amin), tot = Math.max(1, st.dist), px = p => 8 + p.cd / tot * pw;
+    cx.fillStyle = 'rgba(7,9,13,.86)'; cx.fillRect(0, py, W, PH); cx.strokeStyle = 'rgba(120,140,170,.3)'; cx.beginPath(); cx.moveTo(0, py + .5); cx.lineTo(W, py + .5); cx.stroke();
+    const ey = p => py + PH - 6 - (p.alt - st.amin) / ar * (PH - 16), sy = p => py + PH - 6 - clamp(p.kmh / st.vs, 0, 1.1) * (PH - 16);
+    cx.beginPath(); cx.moveTo(px(P[0]), py + PH); P.forEach(p => cx.lineTo(px(p), ey(p))); cx.lineTo(px(P[n - 1]), py + PH); cx.closePath();
+    cx.fillStyle = 'rgba(0,229,255,.14)'; cx.fill(); cx.strokeStyle = '#00E5FF'; cx.lineWidth = 1.5; cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(px(p), ey(p)) : cx.moveTo(px(p), ey(p))); cx.stroke();
+    cx.strokeStyle = 'rgba(255,200,0,.55)'; cx.lineWidth = 1; cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(px(p), sy(p)) : cx.moveTo(px(p), sy(p))); cx.stroke();
+    cx.strokeStyle = '#fff'; cx.beginPath(); cx.moveTo(px(pi), py + 2); cx.lineTo(px(pi), py + PH - 2); cx.stroke();
+    cx.fillStyle = '#9aa1ac'; cx.font = '700 9px sans-serif';
+    cx.fillText('ELEV ' + st.amin.toFixed(0) + '–' + st.amax.toFixed(0) + ' m', 8, py + 11); cx.fillStyle = '#FFC800'; cx.fillText('SPEED', 120, py + 11);
+    $('rvHud').textContent = V.name + ' · ' + (st.dist / 1000).toFixed(2) + ' km · ↑' + st.climb.toFixed(0) + ' m · MAX ' + Math.round(st.vmax) + ' km/h' +
+      (st.hasG ? ' · ' + st.gmax.toFixed(2) + ' G' : '') + ' · ' + (V.d3 ? '3D ' + Math.round(V.pitch / rad) + '°' : '2D') + ' · COLOUR ' +
+      ({ speed: 'SPEED', g: st.hasG ? 'G-FORCE' : 'SPEED', elev: 'ELEV' })[V.col];
+  }
+  function readout() {
+    const P = V.pts, i = V.idx, p = P[i]; if (!p) { $('rvRead').textContent = '—'; return; }
+    const a = P[Math.max(0, i - 5)], b = P[Math.min(P.length - 1, i + 5)], dd = b.cd - a.cd, gr = dd > 3 ? (b.alt - a.alt) / dd * 100 : 0;
+    $('rvRead').textContent = (p.cd / 1000).toFixed(2) + ' km · ' + Math.round(p.kmh) + ' km/h · ALT ' + p.alt.toFixed(0) + ' m · GRADE ' + (gr >= 0 ? '+' : '') + gr.toFixed(1) + '%' +
+      (p.g != null ? ' · ' + p.g.toFixed(2) + ' G' : '') + (p.t ? ' · ' + new Date(p.t).toLocaleTimeString() : '');
+  }
+  const setIdx = i => { V.idx = clamp(Math.round(i), 0, Math.max(0, V.pts.length - 1)); $('rvScrub').value = V.idx; readout(); draw(); };
+  const idxAtX = x => { const P = V.pts, d = (x - 8) / Math.max(1, V.W - 16) * V.st.dist; let lo = 0, hi = P.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P[m].cd < d) lo = m + 1; else hi = m; } return lo; };
+
+  // ---------- gestures (free — never tied to live GPS) ----------
+  function zoomAt(mx, my, k) { k = clamp(V.s * k, 1e-4, 500) / V.s; V.s *= k; V.ox = (mx - V.W / 2) - (mx - V.W / 2 - V.ox) * k; V.oy = (my - V.H / 2) - (my - V.H / 2 - V.oy) * k; }
+  function rotAt(mx, my, da) {
+    V.yaw -= da; if (V.pitch > 0.05) return;   // 2D: pivot on the fingers; 3D: orbit the route centre
+    const vx = V.W / 2 + V.ox - mx, vy = V.H / 2 + V.oy - my, c = Math.cos(da), s = Math.sin(da);
+    V.ox = mx + vx * c - vy * s - V.W / 2; V.oy = my + vx * s + vy * c - V.H / 2;
+  }
+  const orbit = (dx, dy) => { V.yaw -= dx * 0.008; if (V.d3) V.pitch = clamp(V.pitch + dy * 0.008, 0, 85 * rad); };
+  const ptr = new Map(); let g0 = null;
+  const gest = () => { const a = [...ptr.values()]; if (a.length < 2) return null; const [p, q] = a;
+    return { d: Math.hypot(q.x - p.x, q.y - p.y), a: Math.atan2(q.y - p.y, q.x - p.x), mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 }; };
+  cv.addEventListener('pointerdown', e => {
+    if (!V.pts.length) return; try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    const p = { x: e.offsetX, y: e.offsetY, b: e.button, sh: e.shiftKey, mv: 0, scrub: ptr.size === 0 && e.offsetY > V.H - PH };
+    ptr.set(e.pointerId, p); g0 = gest(); if (p.scrub) setIdx(idxAtX(p.x));
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = ptr.get(e.pointerId); if (!p) return;
+    const dx = e.offsetX - p.x, dy = e.offsetY - p.y; p.x = e.offsetX; p.y = e.offsetY; p.mv += Math.abs(dx) + Math.abs(dy);
+    if (ptr.size === 1) {
+      if (p.scrub) return setIdx(idxAtX(p.x));
+      if (p.b === 2 || p.sh || e.shiftKey) orbit(dx, dy); else { V.ox += dx; V.oy += dy; }
+    } else {
+      const g = gest(); if (g && g0) {
+        zoomAt(g.mx, g.my, g.d / Math.max(1, g0.d)); rotAt(g.mx, g.my, g.a - g0.a); V.ox += g.mx - g0.mx;
+        if (V.d3) V.pitch = clamp(V.pitch - (g.my - g0.my) * 0.008, 0, 85 * rad); else V.oy += g.my - g0.my;
+        g0 = g;
+      }
+    }
+    draw();
+  });
+  const up = e => {
+    const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); g0 = gest();
+    if (e.type === 'pointerup' && ptr.size === 0 && !p.scrub && p.mv < 8 && V.S.length) {   // tap → inspect nearest route point
+      let bi = -1, bd = 900; V.S.forEach((s, i) => { const d = (s[0] - p.x) ** 2 + (s[1] - p.y) ** 2; if (d < bd) { bd = d; bi = i; } });
+      if (bi >= 0) setIdx(bi);
+    }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (!V.pts.length) return; zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); draw(); }, { passive: false });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---------- controls ----------
+  $('rvBtn').onclick = () => {
+    rv.classList.add('on'); document.documentElement.style.overflow = 'hidden'; fillSel(); resize();
+    if (!V.pts.length && SRC.length) { $('rvSrc').value = '0'; load(fromStored(SRC[0].s), SRC[0].s.name || 'CURRENT SESSION'); }
+  };
+  $('rvClose').onclick = () => { rv.classList.remove('on'); document.documentElement.style.overflow = ''; ptr.clear(); };
+  $('rvSrc').onchange = e => { const x = SRC[+e.target.value]; if (e.target.value !== '' && x) load(fromStored(x.s), x.s.name || 'SAVED SESSION'); };
+  $('rvFile').onchange = async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { const t = await f.text(); load(/\.gpx$/i.test(f.name) || /<gpx[\s>]/i.test(t.slice(0, 2000)) ? parseGPX(t) : parseCSV(t), f.name); $('rvSrc').value = ''; }
+    catch (er) { msg('Import failed: ' + (er.message || er)); }
+    e.target.value = '';
+  };
+  document.querySelectorAll('[data-rvc]').forEach(b => b.onclick = () => {
+    V.col = b.dataset.rvc; document.querySelectorAll('[data-rvc]').forEach(x => x.classList.toggle('on', x === b));
+    if (V.col === 'g' && V.st && !V.st.hasG) msg('No G-force data in this route — colouring by speed.'); draw();
+  });
+  $('rvExag').onclick = () => { V.exag = V.exag === 1 ? 3 : 1; const b = $('rvExag'); b.textContent = V.exag === 1 ? 'ALTITUDE: 1:1' : 'ALTITUDE: 3× EXAG'; b.classList.toggle('on', V.exag !== 1); draw(); };
+  $('rv3d').onclick = () => { V.d3 = !V.d3; $('rv3d').textContent = V.d3 ? '3D' : '2D'; $('rv3d').classList.toggle('on', V.d3); V.pitch = V.d3 ? 55 * rad : 0; draw(); };
+  $('rvReset').onclick = fit;
+  $('rvScrub').oninput = e => setIdx(+e.target.value);
+  window.addEventListener('resize', () => { if (rv.classList.contains('on')) resize(); });
+})();
 </script>
 </body>
 </html>
