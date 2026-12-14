@@ -225,6 +225,7 @@
   .nbBtns { flex:none; display:flex; flex-direction:column; gap:6px; align-self:flex-start; margin-left:8px; }
   #nbVoice { height:36px; border:1px solid var(--cy); background:#04161b; color:var(--cy); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 9px; border-radius:0; white-space:nowrap; }
   #nbVoice.off { border-color:var(--line); color:var(--mu); background:var(--pan); }
+  #nbVTest { height:36px; border:1px solid var(--cy); background:#04161b; color:var(--cy); font-weight:700; font-size:11px; letter-spacing:.06em; padding:0 9px; border-radius:10px; white-space:nowrap; }
   /* ---- UK speed limit sign + camera alert ---- */
   .slim { position:absolute; left:4px; top:4px; width:66px; height:66px; border-radius:50%; background:#fff; border:7px solid var(--rd); display:grid;
           place-items:center; z-index:4; box-shadow:0 0 12px rgba(0,0,0,.6); }
@@ -278,6 +279,30 @@
   body.navmode #rtOpts button { background:rgba(7,9,13,.92); }
   #camTag { position:absolute; left:6px; bottom:4px; font:700 11px sans-serif; color:var(--gd); text-shadow:0 0 3px #000; }
   #camTag.warn { color:#E10600; }
+  /* ---- CAM SCAN · TRAIN AI ---- */
+  #camWrap { position:relative; }
+  #trainBar { display:flex; flex-wrap:wrap; gap:4px; padding:4px; align-items:center; }
+  #trainBar .chip { height:28px; font-size:10px; padding:0 7px; }
+  #trainCats { display:flex; flex-wrap:wrap; gap:4px; }
+  #camBox:not(.train) :is(#trainCats, #trainFrz, #trainUndo, #trainClr) { display:none; }
+  #camBox.train #camC { cursor:crosshair; touch-action:none; outline:2px solid var(--gd); outline-offset:-2px; }
+  #trainN { font:700 10px sans-serif; color:var(--gd); letter-spacing:.06em; }
+  /* ---- NAV PiP · floating draggable map card, page stays scrollable ---- */
+  html:has(body.navpip), body.navpip { overflow-y:auto !important; touch-action:pan-y; }
+  body.navpip #mapwrap.mapwrap { position:fixed !important; inset:auto !important; width:min(48vw, 270px) !important; height:auto !important;
+    aspect-ratio:720/440 !important; z-index:530; border:2px solid var(--cy) !important; border-radius:14px !important; touch-action:none; cursor:grab;
+    box-shadow:0 10px 30px rgba(0,0,0,.55), 0 0 18px rgba(0,229,255,.25); transition:left .18s ease-out; }
+  body.navpip #mapwrap.drag { cursor:grabbing; transition:none; }
+  body.navpip #mapwrap #map { height:100% !important; min-height:0 !important; object-fit:cover; }
+  body.navpip #mapwrap .hud { display:none !important; }
+  #pipBar { display:none; }
+  body.navpip #pipBar { display:flex; position:absolute; left:0; right:0; top:0; z-index:5; gap:5px; align-items:center; padding:3px 4px;
+    background:linear-gradient(rgba(7,9,13,.92), rgba(7,9,13,.6)); font:700 11px sans-serif; color:var(--tx); }
+  #pipG { flex:none; width:22px; height:22px; display:grid; place-items:center; background:var(--cy); color:var(--bg); font-size:15px; }
+  #pipD { flex:none; color:var(--gd); font-variant-numeric:tabular-nums; }
+  #pipT { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:9px; letter-spacing:.06em; }
+  #pipBar button { flex:none; width:26px; height:22px; padding:0; border:1px solid var(--cy); background:rgba(7,9,13,.9); color:var(--cy); font-weight:700; font-size:12px; }
+  #navPip { flex:none; width:64px; background:#06141a; color:var(--cy); border:1px solid var(--cy); font-weight:700; font-size:12px; letter-spacing:.08em; border-radius:0; }
   /* ---- ROUTE VIEWER (recorded sessions / imports — fully separate from the live nav map) ---- */
   .chip.live2pc.on { color:#000 !important; background:#2BFF88 !important; border-color:#2BFF88 !important; }
   #liveBadge { display:none; align-items:center; gap:6px; padding:0 10px; min-height:26px; border:1px solid #2BFF88; color:#2BFF88; background:rgba(43,255,136,.08);
@@ -556,6 +581,54 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
 (function () { try { const d = document.documentElement, t = localStorage.getItem('gx_theme') || 'crimson', l = localStorage.getItem('gx_layout') || 'cockpit';
   d.dataset.theme = t; d.dataset.layout = l; } catch (e) {} })();
 </script>
+<script>
+/* iOS Safari / Chrome (WebKit) audio unlock: AudioContext + speechSynthesis only become audible after being
+   touched inside a user gesture. Every AudioContext the app creates is tracked so a tap anywhere (including the
+   Ignition Lock buttons and the Voice toggle) resumes it, and the speech engine is primed with a silent utterance. */
+(function () {
+  'use strict';
+  const ctxs = [];
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) {
+    try {
+      const Tracked = function () { const c = new (Function.prototype.bind.apply(AC, [null].concat([].slice.call(arguments))))(); ctxs.push(c); return c; };
+      Tracked.prototype = AC.prototype;
+      window.AudioContext = Tracked; if (window.webkitAudioContext) window.webkitAudioContext = Tracked;
+    } catch (e) {}
+  }
+  let own = null, spoke = false;
+  function resumeAudio() {
+    try {
+      if (!own && AC) { own = new AC(); ctxs.push(own); }
+      ctxs.forEach(c => { try { if (c.state === 'suspended' || c.state === 'interrupted') c.resume(); } catch (e) {} });
+      if (own) {   // 1-sample silent buffer: the classic iOS unlock
+        const b = own.createBuffer(1, 1, 22050), s = own.createBufferSource();
+        s.buffer = b; s.connect(own.destination); s.start ? s.start(0) : s.noteOn(0);
+      }
+    } catch (e) {}
+  }
+  function primeSpeech(force) {
+    const ss = window.speechSynthesis; if (!ss) return;
+    try {
+      if (!force && (ss.speaking || ss.pending)) { if (ss.paused) ss.resume(); return; }   // never cut live guidance
+      ss.cancel(); ss.resume();
+      const u = new SpeechSynthesisUtterance(''); u.volume = 0; ss.speak(u);
+      spoke = true;
+    } catch (e) {}
+  }
+  function unlock(force) { resumeAudio(); primeSpeech(force); }
+  window.__gaAudioUnlock = unlock;
+  window.__gaAudioUnlocked = () => spoke;
+  ['touchstart', 'touchend', 'click'].forEach(t => document.addEventListener(t, () => unlock(false), { capture: true, passive: true }));
+  /* watchdog: iOS leaves the speech queue paused after backgrounding / calls / Siri */
+  setInterval(() => { try { const ss = window.speechSynthesis; if (ss && ss.paused) ss.resume(); } catch (e) {} }, 4000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    try { window.speechSynthesis && window.speechSynthesis.resume(); } catch (e) {}
+    ctxs.forEach(c => { try { if (c.state !== 'running' && c.state !== 'closed') c.resume(); } catch (e) {} });
+  });
+})();
+</script>
 </head>
 <body>
 <div id="ign" class="chk" role="dialog" aria-modal="true" aria-label="Germanese Apex ignition lock">
@@ -653,7 +726,10 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
   <button class="chip streamcam" id="streamCamBtn">STREAM CAM</button><span id="camLiveBadge" aria-live="polite"></span>
   <button class="chip" data-rig="WINDSCREEN">WINDSCREEN</button><button class="chip" data-rig="BUMPER MIC">BUMPER MIC</button><button class="chip" data-rig="CHASE DRONE">CHASE DRONE</button><button class="chip" data-rig="POV">POV</button>
 </div>
-<div id="camBox"><canvas id="camC" width="320" height="180"></canvas><span id="camTag">CAM SCAN · --</span></div>
+<div id="camBox"><div id="camWrap"><canvas id="camC" width="320" height="180"></canvas><span id="camTag">CAM SCAN · --</span></div>
+  <div id="trainBar"><button class="chip" id="trainBtn" aria-pressed="false">TRAIN AI</button>
+    <span id="trainCats"><button class="chip tc on" data-tc="SPEED SIGN">SPEED SIGN</button><button class="chip tc" data-tc="TRAFFIC LIGHT">TRAFFIC LIGHT</button><button class="chip tc" data-tc="CAR / TRUCK">CAR / TRUCK</button><button class="chip tc" data-tc="ROAD EDGE">ROAD EDGE</button><button class="chip tc" data-tc="HAZARD">HAZARD</button></span>
+    <button class="chip" id="trainFrz">❚❚ FREEZE</button><button class="chip" id="trainUndo">UNDO</button><button class="chip" id="trainClr">RESET</button><span id="trainN"></span></div></div>
 <video id="camV" playsinline muted style="display:none"></video>
 <video id="strmV" autoplay muted playsinline aria-hidden="true"></video>
 <div id="rv" role="dialog" aria-modal="true" aria-label="Recorded route viewer">
@@ -821,15 +897,17 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
 <div id="navBan">
   <div id="nbG">↑</div>
   <div class="nb"><b id="nbDist"></b><b id="nbTxt">NO DESTINATION</b><em id="nbSub">SEARCH, TAP THE MAP OR USE WORK / HOME</em></div>
-  <div class="nbBtns"><button id="nbSave" aria-label="Save destination to favourites">★ SAVE</button><button id="nbVoice" aria-label="Toggle spoken turn-by-turn">🔊 VOICE NAV</button></div>
+  <div class="nbBtns"><button id="nbSave" aria-label="Save destination to favourites">★ SAVE</button><button id="nbVoice" aria-label="Toggle spoken turn-by-turn">🔊 VOICE NAV</button><button id="nbVTest" aria-label="Test spoken voice guidance">🔊 TEST VOICE</button></div>
 </div>
 <div id="navFoot">
   <div><i>DISTANCE LEFT</i><b id="nbLeft">--</b></div>
   <div><i>ARRIVAL</i><b id="nbEta">--:--</b></div>
   <div><i>SPEED</i><b id="nbSpd">0</b></div>
+  <button id="navPip" aria-label="Shrink navigation to a floating window">⧉ PiP</button>
   <button id="navExit">✕ EXIT</button>
 </div>
 <div class="mapwrap" id="mapwrap">
+  <div id="pipBar"><b id="pipG">↑</b><b id="pipD"></b><span id="pipT"></span><button id="pipMax" aria-label="Back to full-screen navigation">⤢</button><button id="pipX" aria-label="Exit navigation">✕</button></div>
   <canvas id="map" width="720" height="440"></canvas>
   <div id="gl"></div>
   <canvas id="fog"></canvas>
@@ -2660,12 +2738,15 @@ const _ADMIN_PASS  = '9482';
   const vSaid = new Set();
   function pickVoice() {
     if (!SPEECH) return;
-    const v = speechSynthesis.getVoices() || [];
-    const gb = v.filter(x => /en[-_]GB/i.test(x.lang));
-    gbVoice = ['daniel', 'arthur', 'serena'].map(n => gb.find(x => x.name.toLowerCase().includes(n))).find(Boolean)
-           || gb.find(x => /kate|martha|google uk|uk english/i.test(x.name))
-           || gb.find(x => x.default) || gb[0] || v.find(x => /^en/i.test(x.lang)) || null;
+    let v = []; try { v = speechSynthesis.getVoices() || []; } catch (e) {}
+    if (!v.length) return;                 // iOS/Chrome load voices asynchronously: wait for 'voiceschanged'
+    const gb = v.filter(x => String(x.lang || '').replace('_', '-').startsWith('en-GB'));
+    gbVoice = ['daniel', 'serena', 'arthur', 'martha'].map(n => gb.find(x => x.name.toLowerCase().includes(n))).find(Boolean)
+           || gb.find(x => /kate|google uk|uk english/i.test(x.name))
+           || gb.find(x => x.localService) || gb.find(x => x.default) || gb[0]
+           || v.find(x => /^en/i.test(x.lang)) || null;   // null = browser default voice with lang en-GB
   }
+  if (SPEECH) { let n = 0; const t = setInterval(() => { if (gbVoice || ++n > 20) return clearInterval(t); pickVoice(); }, 250); }
   if (SPEECH) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } }
   const voiceLive = () => SPEECH && X.voice && (navOn || S.rec);
   function mkUtt(t) {
@@ -2676,6 +2757,7 @@ const _ADMIN_PASS  = '9482';
   }
   // iOS Safari / Bluefy: the speech engine only unlocks when speak() runs synchronously inside a user tap
   function voiceUnlock() {
+    if (window.__gaAudioUnlock) window.__gaAudioUnlock(true);
     if (!SPEECH) return;
     try {
       if (!gbVoice) pickVoice();
@@ -2740,6 +2822,19 @@ const _ADMIN_PASS  = '9482';
   }
   $('nbVoice').addEventListener('click', voiceToggle);
   $('hdrVoice').addEventListener('click', voiceToggle);
+  $('nbVTest').addEventListener('click', () => {   // speaks even when VOICE NAV is muted, synchronously inside the tap (iOS)
+    const SILENT = ' — no sound? Check the iPhone Ring/Silent switch on the left edge (orange = silent) and the volume.';
+    if (window.__gaAudioUnlock) window.__gaAudioUnlock(true);
+    if (!SPEECH) return status('VOICE TEST: this browser has no speech synthesis.');
+    try {
+      pickVoice();
+      speechSynthesis.cancel(); speechSynthesis.resume();
+      const u = mkUtt('Germanese Apex voice guidance active');
+      u.onerror = ev => status('VOICE TEST FAILED (' + (ev && ev.error || 'error') + ')' + SILENT);
+      speechSynthesis.speak(u);
+      status('VOICE TEST · ' + (gbVoice ? gbVoice.name + ' (' + gbVoice.lang + ')' : 'default voice') + (X.voice ? '' : ' · VOICE NAV is muted') + SILENT);
+    } catch (e) { status('VOICE TEST FAILED' + SILENT); }
+  });
   voiceUI();
 
   // ================= UK SPEED LIMIT SIGN + SPEED CAMERA ALERTS · free OSM Overpass =================
@@ -3464,47 +3559,56 @@ const _ADMIN_PASS  = '9482';
     }).join('') || '<div class="meta">No results — try a town, street or full postcode.</div>';
     el.classList.add('on');
   }
-  async function qSearch(v) {
+  // dual geocoder: Photon + Nominatim queried in PARALLEL · biased to the user's position (UK centre until GPS) · never hard-clipped to a box/country
+  function qSearch(v) {
     if (qAbort) qAbort.abort();
     qAbort = new AbortController();
     const sig = qAbort.signal, c = gl && glOn ? gl.getCenter() : null, b = last || pts[pts.length - 1] || (c ? { lat: c.lat, lon: c.lng } : null);
-    // region-scoped: biased to the user's position, filtered to the GPS-detected country (UK box until the first detection)
-    const cc = qCC(), box = qBox(b);
-    let u = 'https://photon.komoot.io/api/?limit=' + (cc ? 15 : 8) + '&lang=en' + (cc ? '' : '&bbox=' + UK_BBOX) + '&q=' + encodeURIComponent(v);
-    if (b) u += '&lat=' + b.lat.toFixed(4) + '&lon=' + b.lon.toFixed(4) + '&location_bias_scale=0.6&zoom=14';
-    let F = [], ok = false;
-    try {
-      const j = await (await fetch(u, { signal: sig })).json(); F = j.features || []; ok = true;
-      if (cc) { const L = F.filter(f => String((f.properties || {}).countrycode || '').toLowerCase() === cc); F = (L.length ? L : F).slice(0, 8); }
-    }
-    catch (e) { if (e.name === 'AbortError') return; }
-    // house number / postcode / ZIP: fall back to (and merge) Nominatim when Photon is thin or misses it
-    let pc = v.match(qPC()); const hn = v.match(/^\s*(\d+[a-z]?)\b\s+\D/i);
+    const cc = qCC() || 'gb', o = b || { lat: 53.5, lon: -2.2 }, box = qBox(b);
+    let pc = v.match(qPC()) || v.match(UK_PC); const hn = v.match(/^\s*(\d+[a-z]?)\b\s+\D/i);
     if (pc && hn && pc.index === 0) pc = null;   // "12345 Main St" is a house number, not a ZIP
+    const pcN = pc ? pc[0].replace(/\s/g, '').toUpperCase() : '';
     const hit = f => { const p = f.properties || {};
-      return (!pc || String(p.postcode || '').replace(/\s/g, '').toUpperCase() === pc[0].replace(/\s/g, '').toUpperCase()) &&
+      return (!pc || String(p.postcode || '').replace(/\s/g, '').toUpperCase() === pcN) &&
              (!hn || String(p.housenumber || '').toLowerCase() === hn[1].toLowerCase()); };
-    if (F.length < 2 || ((pc || hn) && !F.some(hit))) {
-      try {
-        const w = nomT + 1100 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w));   // Nominatim policy: ≤ 1 req/s
-        if (sig.aborted) return;
-        nomT = Date.now();
-        const nu = 'https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&limit=6&countrycodes=' + (cc || 'gb') +
-                   '&accept-language=en&viewbox=' + box + '&q=' + encodeURIComponent(v);
-        const nj = await (await fetch(nu, { signal: sig })).json(); ok = true;
-        const N = (nj.features || []).map(f => { const p = f.properties || {}, a = p.address || {};
-          return { type: 'Feature', geometry: f.geometry, properties: {
-            name: p.name || '', housenumber: a.house_number, street: a.road || a.pedestrian || a.footway, postcode: a.postcode,
-            city: a.city || a.town || a.village || a.hamlet || a.suburb, county: a.county || a.state_district, state: a.state, country: a.country,
-            osm_value: p.type || p.category } }; });
-        // merge: drop Nominatim results that duplicate a Photon result (within 40 m)
-        const dup = n => F.some(f => metres({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] },
-                                            { lat: n.geometry.coordinates[1], lon: n.geometry.coordinates[0] }) < 40);
-        F = F.concat(N.filter(n => n.geometry && Array.isArray(n.geometry.coordinates) && !dup(n)));
-      } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    if (pc || hn) F.sort((a, z) => hit(z) - hit(a));   // exact house number / postcode matches first
-    if ($('q').value.trim() === v) qShow(ok ? F.slice(0, 9) : null, v);
+    const valid = f => f && f.geometry && Array.isArray(f.geometry.coordinates) && isFinite(f.geometry.coordinates[0]) && isFinite(f.geometry.coordinates[1]);
+    const pos = f => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] });
+    // Photon: fuzzy, typo-tolerant, fast POIs (petrol stations, landmarks, roundabouts); proximity bias only
+    const pu = 'https://photon.komoot.io/api/?limit=15&lang=en&q=' + encodeURIComponent(v) + '&lat=' + o.lat.toFixed(4) + '&lon=' + o.lon.toFixed(4) +
+               (b ? '&location_bias_scale=0.5&zoom=12' : '&location_bias_scale=0.2&zoom=6');
+    const P = fetch(pu, { signal: sig }).then(r => r.json()).then(j => (j.features || []).filter(valid).map((f, i) => (f._i = i, f)));
+    // Nominatim: authoritative postcodes / house numbers / villages; viewbox is a soft bias (bounded=0), no countrycodes clip
+    const N = (async () => {
+      const w = nomT + 1100 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w));   // Nominatim policy: ≤ 1 req/s
+      if (sig.aborted) throw new DOMException('aborted', 'AbortError');
+      nomT = Date.now();
+      const nu = 'https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&limit=10&accept-language=en&bounded=0&viewbox=' + box +
+                 '&q=' + encodeURIComponent(v);
+      const nj = await (await fetch(nu, { signal: sig })).json();
+      return (nj.features || []).filter(valid).map((f, i) => { const p = f.properties || {}, a = p.address || {};
+        return { type: 'Feature', geometry: f.geometry, _i: i, properties: {
+          name: p.name || '', housenumber: a.house_number, street: a.road || a.pedestrian || a.footway, postcode: a.postcode,
+          city: a.city || a.town || a.village || a.hamlet || a.suburb, county: a.county || a.state_district, state: a.state, country: a.country,
+          countrycode: a.country_code, osm_value: p.type || p.category } }; });
+    })();
+    // rank: provider order + log-distance from you + home-country bonus + exact postcode / house-number match; distant results kept, just lower
+    const score = f => { const p = f.properties || {}, km = metres(o, pos(f)) / 1000;
+      return f._i * 0.55 + Math.log10(1 + km) * 2.2 - (String(p.countrycode || '').toLowerCase() === cc ? 2 : 0) - ((pc || hn) && hit(f) ? 8 : 0); };
+    const merge = (A, B) => {
+      const out = A.slice();
+      B.forEach(n => { const nn = qName(n.properties || {}).toLowerCase();
+        if (!out.some(f => { const m = metres(pos(f), pos(n)); return m < 25 || (m < 150 && qName(f.properties || {}).toLowerCase() === nn); })) out.push(n); });
+      out.forEach(f => f._s = score(f)); return out.sort((a, z) => a._s - z._s);
+    };
+    let pF = null, nF = null, done = 0;
+    const show = () => {
+      if (sig.aborted || $('q').value.trim() !== v) return;
+      const F = merge(pF || [], nF || []);
+      if (!F.length && done < 2) return;   // first provider came back empty — wait for the other before saying "no results"
+      qShow(pF || nF ? F.slice(0, 10) : null, v);
+    };
+    P.then(F => { pF = F; }, () => {}).then(() => { done++; show(); });
+    N.then(F => { nF = F; }, () => {}).then(() => { done++; show(); });
   }
   function peekDest() {
     if (!glOn || navOn || !dest) return;
@@ -3611,12 +3715,74 @@ const _ADMIN_PASS  = '9482';
       if (preView) setView(preView);
       if (!S.rec && !stealth) keepAwake(false);
     }
+    if (!on) setPip(false);
     liveGPS(); navTick();
     if (on) say(dest ? 'Starting navigation to ' + destName() + (navRemM ? '. ' + sayDist(navRemM) + ' to go.' : '.') : 'Voice navigation ready.', true);
     setTimeout(() => { if (gl) gl.resize(); glKick = true; }, 80);
   }
   $('navBtn').onclick = () => { if (!navOn && X.voice) voiceUnlock(); setNav(!navOn); };
   $('navExit').onclick = () => setNav(false);
+
+  // ---------- NAV PiP · floating, draggable map card; the page underneath stays fully scrollable ----------
+  const PIP_KEY = 'gx_pip_pos_v1', pipW = $('mapwrap');
+  let pipOn = false, pipPos = (() => { try { return JSON.parse(localStorage.getItem(PIP_KEY) || 'null'); } catch (e) { return null; } })();
+  function pipMove(x, y) {
+    const r = pipW.getBoundingClientRect(), m = 6;
+    x = clamp(x, m, Math.max(m, innerWidth - r.width - m)); y = clamp(y, m, Math.max(m, innerHeight - r.height - m));
+    pipW.style.left = x + 'px'; pipW.style.top = y + 'px'; pipPos = { x, y };
+  }
+  function pipPlace() {
+    const r = pipW.getBoundingClientRect();
+    if (pipPos) pipMove(pipPos.x, pipPos.y); else pipMove(innerWidth - r.width - 10, innerHeight - r.height - 90);
+  }
+  function pipSync() {
+    if (!pipOn) return;
+    $('pipG').textContent = $('nbG').textContent; $('pipG').style.transform = $('nbG').style.transform;
+    $('pipD').textContent = $('nbDist').textContent; $('pipT').textContent = $('nbTxt').textContent;
+  }
+  function setPip(on) {
+    on = !!on && navOn; pipOn = on;
+    document.body.classList.toggle('navpip', on); document.body.classList.toggle('navmode', navOn && !on);
+    if (on) { document.body.style.overflowY = 'auto'; requestAnimationFrame(pipPlace); }
+    else { pipW.style.left = pipW.style.top = ''; document.body.style.overflowY = ''; }
+    pipSync(); setTimeout(() => { if (gl) gl.resize(); glKick = true; }, 80);
+  }
+  setInterval(pipSync, 500);
+  $('navPip').onclick = () => setPip(true);
+  $('pipMax').onclick = e => { e.stopPropagation(); setPip(false); };
+  $('pipX').onclick = e => { e.stopPropagation(); setNav(false); };
+  window.addEventListener('resize', () => { if (pipOn) pipPlace(); });
+  (() => {   // drag: pointer events (touch + mouse + pen), touch fallback for old WebViews; the map under the card never sees the drag
+    let d = null;
+    const isBtn = e => e.target && e.target.closest && e.target.closest('#pipBar button');
+    const start = (x, y, e) => { if (!pipOn || isBtn(e)) return; const r = pipW.getBoundingClientRect(); d = { dx: x - r.left, dy: y - r.top, x0: x, y0: y, mv: false }; e.stopPropagation(); };
+    const move = (x, y, e) => {
+      if (!d) return; e.stopPropagation(); if (e.cancelable) e.preventDefault();
+      if (!d.mv && Math.hypot(x - d.x0, y - d.y0) < 4) return;
+      if (!d.mv) { d.mv = true; pipW.classList.add('drag'); }
+      pipMove(x - d.dx, y - d.dy);
+    };
+    const end = () => {
+      if (!d) return; pipW.classList.remove('drag');
+      if (d.mv && pipPos) {   // ease to the nearest side so it parks neatly in a corner
+        const r = pipW.getBoundingClientRect(); pipMove(r.left + r.width / 2 < innerWidth / 2 ? 0 : innerWidth, pipPos.y);
+        try { localStorage.setItem(PIP_KEY, JSON.stringify(pipPos)); } catch (e) {}
+      }
+      d = null;
+    };
+    if (window.PointerEvent) {
+      pipW.addEventListener('pointerdown', e => { start(e.clientX, e.clientY, e); if (d) try { pipW.setPointerCapture(e.pointerId); } catch (x) {} }, true);
+      pipW.addEventListener('pointermove', e => move(e.clientX, e.clientY, e), true);
+      pipW.addEventListener('pointerup', end, true); pipW.addEventListener('pointercancel', end, true);
+    } else {
+      pipW.addEventListener('touchstart', e => start(e.touches[0].clientX, e.touches[0].clientY, e), { capture: true, passive: true });
+      pipW.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { capture: true, passive: false });
+      pipW.addEventListener('touchend', end, true); pipW.addEventListener('touchcancel', end, true);
+    }
+    // swallow compat touch/mouse/wheel events so MapLibre / the canvas map don't pan while the card is dragged
+    ['touchstart', 'touchmove', 'mousedown', 'mousemove', 'wheel', 'dblclick', 'click'].forEach(t =>
+      pipW.addEventListener(t, e => { if (pipOn && !isBtn(e)) e.stopPropagation(); }, { capture: true, passive: true }));
+  })();
 
   // ---------- navigator + crew link wiring ----------
   $('glBtn').onclick = () => {
@@ -3736,7 +3902,7 @@ const _ADMIN_PASS  = '9482';
     let red = 0, bright = 0;
     for (let y = hy - 20; y < CH - 30; y += 2) for (let x = 60; x < CW - 60; x += 2) {
       const i = (y * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
-      if (r > 140 && r > g * 1.9 && r > b * 1.7) { cols[x]++; red++; if (r > 220) bright++; }
+      if (r > aiTH.rR && r > g * aiTH.rG && r > b * aiTH.rB) { cols[x]++; red++; if (r > 220) bright++; }   // aiTH: TRAIN AI calibrated
     }
     const blobs = []; let s = -1;   // contiguous red columns → blobs
     for (let x = 0; x < CW; x++) { if (cols[x] > 1 && s < 0) s = x; else if (cols[x] <= 1 && s >= 0) { if (x - s >= 2) blobs.push((s + x) / 2); s = -1; } }
@@ -3751,7 +3917,7 @@ const _ADMIN_PASS  = '9482';
     }
     // road width: grey, low-saturation span on a row 70% down, projected to ground with flat-road pinhole model
     const ry = Math.round(CH * 0.78), rowZ = CAM_H * FOCAL / Math.max(1, ry - hy);
-    const isRoad = x => { const i = (ry * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx - mn < 28 && mx > 40 && mx < 200; };
+    const isRoad = x => { const i = (ry * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx - mn < aiTH.rdS && mx > aiTH.rdLo && mx < aiTH.rdHi; };
     let L = CW / 2, Rr = CW / 2;
     while (L > 0 && isRoad(L - 1)) L--; while (Rr < CW - 1 && isRoad(Rr + 1)) Rr++;
     const roadW = (Rr - L) * rowZ / FOCAL;
@@ -3771,16 +3937,19 @@ const _ADMIN_PASS  = '9482';
     if (!camOn) return;
     requestAnimationFrame(camLoop);
     if (now - camT < 120) return; camT = now;   // ~8 Hz analysis keeps 3D map + recording smooth
+    if (AI.frz) return aiPaint(AI.frz, AI.frzDet);   // TRAIN AI freeze-frame: hold the captured frame for labelling
     // centre-crop (object-fit: cover) so a portrait camera stream never gets squished into the 16:9 frame
     const vw = camV.videoWidth || CW, vh = camV.videoHeight || CH, sc = Math.max(CW / vw, CH / vh), sw = CW / sc, sh = CH / sc;
     camX.drawImage(camV, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, CW, CH);
-    const a = camAnalyse(camX.getImageData(0, 0, CW, CH).data), v = last ? last.v || 0 : 0;
+    const img = camX.getImageData(0, 0, CW, CH), a = camAnalyse(img.data), v = last ? last.v || 0 : 0;
+    AI.raw = img; const det = AI.det = aiDetect(img.data, a.hy);
     camX.strokeStyle = '#FFC800'; camX.lineWidth = 1; camX.beginPath(); camX.moveTo(a.L, a.ry); camX.lineTo(a.Rr, a.ry); camX.stroke();
     camX.strokeStyle = 'rgba(255,255,255,.3)'; camX.beginPath(); camX.moveTo(0, a.hy); camX.lineTo(CW, a.hy); camX.stroke();
+    aiOverlay(det);
     const gap = a.lead && v > 3 ? a.lead / v : null, warn = gap != null && (gap < 2 || (a.brake && gap < 3));
     const tag = $('camTag');
     tag.textContent = 'ROAD ≈' + a.roadW.toFixed(1) + ' m' + (a.lead ? ' · LEAD ' + a.lead.toFixed(0) + ' m' + (gap ? ' · ' + gap.toFixed(1) + ' s' : '') : '') +
-                      (a.brake ? ' · BRAKE LIGHTS' : '') + (a.propL ? ' · L:' + a.propL.toUpperCase() : '') + (a.propR ? ' · R:' + a.propR.toUpperCase() : '') + ' · KF ' + kfs.length;
+                      (a.brake ? ' · BRAKE LIGHTS' : '') + (a.propL ? ' · L:' + a.propL.toUpperCase() : '') + (a.propR ? ' · R:' + a.propR.toUpperCase() : '') + aiTag(det) + ' · KF ' + kfs.length;
     tag.classList.toggle('warn', warn);
     if (warn && now - camWarnT > 2500) {
       camWarnT = now; status('⚠ FOLLOWING DISTANCE ' + gap.toFixed(1) + ' s' + (a.brake ? ' — BRAKE LIGHTS AHEAD' : '') + ' — back off.');
@@ -3793,6 +3962,7 @@ const _ADMIN_PASS  = '9482';
       const k = { t: new Date().toISOString(), lat: +last.lat.toFixed(7), lon: +last.lon.toFixed(7), alt: last.alt == null ? null : +last.alt.toFixed(1),
                   kmh: +(v * 3.6).toFixed(1), hdg: hdg == null ? null : +hdg.toFixed(1), road_w_m: +a.roadW.toFixed(2), edge_l: a.edgeL, edge_r: a.edgeR,
                   lead_m: a.lead ? +a.lead.toFixed(1) : null, brake: a.brake, prop_l: a.propL, prop_r: a.propR, rec: !!S.rec };
+      if (det.length) k.ai = det.map(q => ({ c: q.c, conf: q.conf, x: +(q.x / CW).toFixed(3), y: +(q.y / CH).toFixed(3), w: +(q.w / CW).toFixed(3), h: +(q.h / CH).toFixed(3) }));
       if (kfs.length % 5 === 0) {   // crisp 1280×720 still straight from the full-res stream (centre-cropped 16:9)
         try {
           const ks = Math.max(KW / vw, KH / vh), kw = KW / ks, kh = KH / ks;
@@ -3804,11 +3974,187 @@ const _ADMIN_PASS  = '9482';
       kfs.push(k); if (kfs.length > 7200) { const o = kfs.shift(); if (o.jpg) kfJpgN--; }
     }
   }
+  // ================= CAM SCAN · TRAIN AI (tap / drag-box labels → colour-shape-confidence profiles → live thresholds) =================
+  // Labelled samples + calibration profiles persist in localStorage (gx_cam_ai_training_v1) and ship inside export_keyframes.json.
+  const AI_KEY = 'gx_cam_ai_training_v1', AI_MAX = 300, AI_G = 20;
+  const AI_CATS = ['SPEED SIGN', 'TRAFFIC LIGHT', 'CAR / TRUCK', 'ROAD EDGE', 'HAZARD'];
+  const AI_COL = { 'SPEED SIGN': '#FF3B3B', 'TRAFFIC LIGHT': '#00E5FF', 'CAR / TRUCK': '#FFC800', 'ROAD EDGE': '#9CFF57', 'HAZARD': '#FF8A00' };
+  const AI_SHORT = { 'SPEED SIGN': 'SIGN', 'TRAFFIC LIGHT': 'LIGHT', 'CAR / TRUCK': 'VEH', 'ROAD EDGE': 'EDGE', 'HAZARD': 'HAZ' };
+  // UK defaults: red-ring speed roundels, red/amber/blue-green signal heads, orange cones / hi-vis yellow
+  const AI_DEF = {
+    'SPEED SIGN':    { hs: [0], hTol: 16, sMin: .5, vMin: .35, thr: .12, top: true },
+    'TRAFFIC LIGHT': { hs: [0, 40, 165], hTol: 14, sMin: .5, vMin: .85, thr: .05, top: true },
+    'HAZARD':        { hs: [25, 55], hTol: 12, sMin: .7, vMin: .6, thr: .2, top: false }
+  };
+  const AI_TH0 = { rR: 140, rG: 1.9, rB: 1.7, rdS: 28, rdLo: 40, rdHi: 200 };
+  const AI = { on: false, cat: 'SPEED SIGN', raw: null, det: [], frz: null, frzDet: [], marks: [], drag: null };
+  let aiTH = Object.assign({}, AI_TH0), aiDets = [];
+  let AID = (() => { try { const j = JSON.parse(localStorage.getItem(AI_KEY) || 'null'); if (j && Array.isArray(j.samples)) return j; } catch (e) {} return { v: 1, samples: [], profiles: {} }; })();
+  function aiHsv(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; let h = 0;
+    if (dl) h = mx === r ? ((g - b) / dl + 6) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4;
+    return [h * 60, mx ? dl / mx : 0, mx / 255];
+  }
+  const aiHueNear = (h, hs, tol) => hs.some(c => { const dd = Math.abs(h - c) % 360; return Math.min(dd, 360 - dd) <= tol; });
+  const aiMean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+  const aiSd = a => { const m = aiMean(a); return a.length > 1 ? Math.sqrt(aiMean(a.map(x => (x - m) * (x - m)))) : 0; };
+  function aiStats(d, bx) {   // colour / shape statistics of one labelled box on the 320×180 analysis frame
+    const bc = new Uint16Array(36), bs = new Float32Array(36), bv = new Float32Array(36), SP = [], V = [];
+    let n = 0, sr = 0, sg = 0, sb = 0, sat = 0;
+    for (let y = bx.y; y < bx.y + bx.h; y++) for (let x = bx.x; x < bx.x + bx.w; x++) {
+      const i = (y * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], [h, s, v] = aiHsv(r, g, b); n++;
+      sr += r; sg += g; sb += b; SP.push(Math.max(r, g, b) - Math.min(r, g, b)); V.push(v);
+      if (s > .35 && v > .25) { const k = Math.min(35, (h / 10) | 0); bc[k]++; bs[k] += s; bv[k] += v; sat++; }
+    }
+    let k = 0; for (let j = 1; j < 36; j++) if (bc[j] > bc[k]) k = j;
+    return { rgb: [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)], spread: +aiMean(SP).toFixed(1), spread_sd: +aiSd(SP).toFixed(1),
+             v: +aiMean(V).toFixed(3), v_sd: +aiSd(V).toFixed(3), sat: +(sat / n).toFixed(3), aspect: +(bx.w / bx.h).toFixed(2),
+             dh: bc[k] ? k * 10 + 5 : null, ds: bc[k] ? +(bs[k] / bc[k]).toFixed(3) : null, dv: bc[k] ? +(bv[k] / bc[k]).toFixed(3) : null };
+  }
+  function aiProfiles() {   // per-category calibration: circular-mean hue ± tolerance, sat/value floors, road grey band, confidence from sample count
+    const P = {};
+    AI_CATS.forEach(c => {
+      const S = AID.samples.filter(s => s.c === c); if (!S.length) return;
+      const H = S.filter(s => s.dh != null), p = { n: S.length, conf: +Math.min(1, S.length / 12).toFixed(2) };
+      if (H.length) {
+        let cx = 0, cy = 0; H.forEach(s => { cx += Math.cos(s.dh * rad); cy += Math.sin(s.dh * rad); });
+        const R = Math.min(1, Math.hypot(cx, cy) / H.length), hsd = Math.sqrt(-2 * Math.log(Math.max(R, 1e-6))) / rad;
+        p.h = Math.round((Math.atan2(cy, cx) / rad + 360) % 360); p.hTol = Math.round(clamp(hsd * 2 + 10, 10, 40));
+        p.sMin = +clamp(aiMean(H.map(s => s.ds)) - 2 * aiSd(H.map(s => s.ds)), .2, .75).toFixed(3);
+        p.vMin = +clamp(aiMean(H.map(s => s.dv)) - 2 * aiSd(H.map(s => s.dv)), .15, .85).toFixed(3);
+      }
+      p.sat = +aiMean(S.map(s => s.sat)).toFixed(3); p.aspect = +aiMean(S.map(s => s.aspect)).toFixed(2);
+      p.spread = +(aiMean(S.map(s => s.spread)) + 2.5 * aiMean(S.map(s => s.spread_sd))).toFixed(1);
+      p.vLo = +(aiMean(S.map(s => s.v)) - 2.5 * aiMean(S.map(s => s.v_sd))).toFixed(3);
+      p.vHi = +(aiMean(S.map(s => s.v)) + 2.5 * aiMean(S.map(s => s.v_sd))).toFixed(3);
+      P[c] = p;
+    });
+    AID.profiles = P; aiApply();
+  }
+  function aiApply() {   // profiles → live thresholds for brake-lamp, road-surface and sign / light / hazard detectors
+    const P = AID.profiles || {}, car = P['CAR / TRUCK'], road = P['ROAD EDGE'];
+    aiTH = Object.assign({}, AI_TH0);
+    if (car && car.h != null && (car.h < 30 || car.h > 330)) {
+      aiTH.rR = Math.round(clamp(255 * car.vMin, 90, 140)); aiTH.rG = +(1.9 - .45 * car.conf).toFixed(2); aiTH.rB = +(1.7 - .35 * car.conf).toFixed(2);
+    }
+    if (road) { aiTH.rdS = Math.round(clamp(road.spread, 18, 60)); aiTH.rdLo = Math.round(clamp(road.vLo * 255, 15, 120)); aiTH.rdHi = Math.round(clamp(road.vHi * 255, 120, 250)); }
+    aiDets = Object.keys(AI_DEF).map(c => {
+      const D = AI_DEF[c], p = P[c], q = { c, hs: D.hs.slice(), hTol: D.hTol, sMin: D.sMin, vMin: D.vMin, thr: D.thr, top: D.top };
+      if (p && p.h != null) {
+        if (c === 'TRAFFIC LIGHT') q.hs.push(p.h); else q.hs = [p.h];
+        q.hTol = c === 'TRAFFIC LIGHT' ? Math.max(D.hTol, p.hTol) : p.hTol;
+        q.sMin = Math.min(D.sMin, p.sMin); q.vMin = Math.min(D.vMin, p.vMin); q.thr = D.thr * (1 - .45 * p.conf);
+      }
+      return q;
+    });
+    $('trainN').textContent = AID.samples.length ? AID.samples.length + ' LABELS · ' + Object.keys(P).length + '/5 CALIBRATED' : '';
+  }
+  function aiSave() {
+    AID.v = 1; AID.updated = new Date().toISOString();
+    for (let tries = 0; tries < 4; tries++) {
+      try { localStorage.setItem(AI_KEY, JSON.stringify(AID)); return; }
+      catch (e) { const T = AID.samples.filter(s => s.thumb); if (!T.length) break; T.slice(0, Math.ceil(T.length / 2)).forEach(s => delete s.thumb); }   // quota: shed old thumbnails
+    }
+    status('TRAIN AI: storage full — labels kept for this session only.');
+  }
+  function aiDetect(d, hy) {   // grid vote of calibrated hue/sat/value matches → candidate boxes with confidence
+    const gw = CW / AI_G, gh = Math.ceil(CH / AI_G), per = (AI_G / 2) * (AI_G / 2), cells = aiDets.map(() => new Uint16Array(gw * gh)), out = [];
+    for (let y = 0; y < CH; y += 2) for (let x = 0; x < CW; x += 2) {
+      const i = (y * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2]; if (Math.max(r, g, b) < 40) continue;
+      const [h, s, v] = aiHsv(r, g, b), ci = ((y / AI_G) | 0) * gw + ((x / AI_G) | 0);
+      for (let k = 0; k < aiDets.length; k++) { const q = aiDets[k];
+        if ((q.top ? y < hy + 15 : y >= hy - 10) && s >= q.sMin && v >= q.vMin && aiHueNear(h, q.hs, q.hTol)) cells[k][ci]++; }
+    }
+    aiDets.forEach((q, k) => {
+      const C = cells[k], hot = []; for (let j = 0; j < C.length; j++) if (C[j] / per >= q.thr) hot.push(j);
+      hot.sort((a, z) => C[z] - C[a]); const used = new Set();
+      for (const j of hot) {
+        if (used.has(j) || out.filter(o => o.c === q.c).length >= 3) continue;
+        const cx = j % gw, cy = (j / gw) | 0; let x0 = cx, x1 = cx, y0 = cy, y1 = cy;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx, ny = cy + dy, nj = ny * gw + nx; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+          if (C[nj] / per >= q.thr * .5) { used.add(nj); x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny); }
+        }
+        used.add(j);
+        out.push({ c: q.c, conf: +Math.min(1, C[j] / per / (q.thr * 2.5)).toFixed(2), x: x0 * AI_G, y: y0 * AI_G, w: (x1 - x0 + 1) * AI_G, h: (y1 - y0 + 1) * AI_G });
+      }
+    });
+    return out;
+  }
+  const aiTag = det => { const best = {}; det.forEach(q => { if (!best[q.c] || q.conf > best[q.c]) best[q.c] = q.conf; });
+    return Object.keys(best).map(c => ' · ' + AI_SHORT[c] + ' ' + Math.round(best[c] * 100) + '%').join(''); };
+  function aiOverlay(det) {
+    camX.lineWidth = 1; camX.font = '700 8px sans-serif';
+    det.forEach(q => { camX.strokeStyle = camX.fillStyle = AI_COL[q.c]; camX.strokeRect(q.x + .5, q.y + .5, q.w - 1, q.h - 1);
+      camX.fillText(AI_SHORT[q.c] + ' ' + Math.round(q.conf * 100), q.x + 2, Math.max(8, q.y - 2)); });
+    const now = Date.now(); AI.marks = AI.marks.filter(m => AI.frz || now - m.t < 3000);
+    camX.lineWidth = 2; AI.marks.forEach(m => { camX.strokeStyle = camX.fillStyle = AI_COL[m.c]; camX.strokeRect(m.x, m.y, m.w, m.h); camX.fillText('✓ ' + m.c, m.x + 2, m.y + m.h - 3); });
+    if (AI.drag) { camX.setLineDash([3, 2]); camX.strokeStyle = AI_COL[AI.cat]; camX.strokeRect(AI.drag.x, AI.drag.y, AI.drag.w, AI.drag.h); camX.setLineDash([]); }
+  }
+  function aiPaint(img, det) { camX.putImageData(img, 0, 0); aiOverlay(det || []); }
+  function aiLabel(bx) {
+    const src = AI.frz || AI.raw; if (!src) return status('TRAIN AI: start CAM SCAN, then tap or drag around a sign, light, vehicle, road edge or hazard.');
+    const st = aiStats(src.data, bx), s = Object.assign({ c: AI.cat, t: new Date().toISOString(), frozen: !!AI.frz,
+      box: { x: +(bx.x / CW).toFixed(3), y: +(bx.y / CH).toFixed(3), w: +(bx.w / CW).toFixed(3), h: +(bx.h / CH).toFixed(3) },
+      lat: last && last.lat ? +last.lat.toFixed(6) : null, lon: last && last.lon ? +last.lon.toFixed(6) : null, kmh: last ? +((last.v || 0) * 3.6).toFixed(1) : null }, st);
+    try {   // 32×32 JPEG crop so the PC side can review / retrain from the exported dataset
+      const tc = document.createElement('canvas'); tc.width = tc.height = 32; const t = document.createElement('canvas'); t.width = CW; t.height = CH;
+      t.getContext('2d').putImageData(src, 0, 0); tc.getContext('2d').drawImage(t, bx.x, bx.y, bx.w, bx.h, 0, 0, 32, 32); s.thumb = tc.toDataURL('image/jpeg', .6);
+    } catch (e) {}
+    AID.samples.push(s); if (AID.samples.length > AI_MAX) AID.samples.splice(0, AID.samples.length - AI_MAX);
+    aiProfiles(); aiSave(); AI.marks.push({ c: AI.cat, x: bx.x, y: bx.y, w: bx.w, h: bx.h, t: Date.now() });
+    if (AI.frz) aiPaint(AI.frz, AI.frzDet);
+    const p = AID.profiles[AI.cat] || {};
+    status('TRAIN AI · ' + AI.cat + ' labelled (' + p.n + ' samples · confidence ' + Math.round((p.conf || 0) * 100) + '%)' + (p.h != null ? ' · hue ' + p.h + '° ±' + p.hTol : '') + '.');
+  }
+  (() => {   // tap = snap to a detected box (or a 22 px patch); drag = draw your own box. Pointer events cover touch, mouse and pen.
+    let dr = null;
+    const toC = e => { const r = camC.getBoundingClientRect(), s = Math.max(r.width / CW, r.height / CH), ox = (r.width - CW * s) / 2, oy = (r.height - CH * s) / 2;
+      return { x: clamp((e.clientX - r.left - ox) / s, 0, CW - 1), y: clamp((e.clientY - r.top - oy) / s, 0, CH - 1) }; };
+    const box = (a, b) => ({ x: Math.round(Math.min(a.x, b.x)), y: Math.round(Math.min(a.y, b.y)), w: Math.max(1, Math.round(Math.abs(b.x - a.x))), h: Math.max(1, Math.round(Math.abs(b.y - a.y))) });
+    camC.addEventListener('pointerdown', e => { if (!AI.on) return; e.preventDefault(); dr = { a: toC(e) }; dr.b = dr.a; try { camC.setPointerCapture(e.pointerId); } catch (x) {} });
+    camC.addEventListener('pointermove', e => { if (!dr) return; e.preventDefault(); dr.b = toC(e); AI.drag = box(dr.a, dr.b); if (AI.frz) aiPaint(AI.frz, AI.frzDet); });
+    const up = () => {
+      if (!dr) return; let bx = box(dr.a, dr.b); dr = null; AI.drag = null;
+      if (bx.w < 6 && bx.h < 6) {
+        const px = bx.x, py = bx.y, hitDet = (AI.frz ? AI.frzDet : AI.det).find(q => px >= q.x && px < q.x + q.w && py >= q.y && py < q.y + q.h);
+        bx = hitDet ? { x: hitDet.x, y: hitDet.y, w: hitDet.w, h: hitDet.h } : { x: clamp(px - 11, 0, CW - 22), y: clamp(py - 11, 0, CH - 22), w: 22, h: 22 };
+      }
+      bx.w = Math.min(bx.w, CW - bx.x); bx.h = Math.min(bx.h, CH - bx.y); aiLabel(bx);
+    };
+    camC.addEventListener('pointerup', up); camC.addEventListener('pointercancel', () => { dr = null; AI.drag = null; });
+    camC.addEventListener('touchmove', e => { if (AI.on && e.cancelable) e.preventDefault(); }, { passive: false });
+  })();
+  $('trainBtn').onclick = () => {
+    AI.on = !AI.on; $('camBox').classList.toggle('train', AI.on); $('trainBtn').classList.toggle('on', AI.on); $('trainBtn').setAttribute('aria-pressed', AI.on);
+    if (!AI.on && AI.frz) $('trainFrz').click();
+    status(AI.on ? 'TRAIN AI on · pick a tag, then tap a detected object or drag a box on the camera frame. FREEZE to label a captured still.'
+                 : 'TRAIN AI off · ' + AID.samples.length + ' labels applied to CAM SCAN thresholds.');
+  };
+  document.querySelectorAll('#trainCats .tc').forEach(bt => bt.onclick = () => {
+    AI.cat = bt.dataset.tc; document.querySelectorAll('#trainCats .tc').forEach(o => o.classList.toggle('on', o === bt));
+  });
+  $('trainFrz').onclick = () => {
+    if (AI.frz) { AI.frz = null; AI.marks = []; $('trainFrz').textContent = '❚❚ FREEZE'; $('trainFrz').classList.remove('on'); return status('TRAIN AI · live frames resumed.'); }
+    if (!AI.raw) return status('TRAIN AI: no camera frame yet — start CAM SCAN first.');
+    AI.frz = new ImageData(new Uint8ClampedArray(AI.raw.data), CW, CH); AI.frzDet = AI.det.slice(); AI.marks = [];
+    $('trainFrz').textContent = '▶ LIVE'; $('trainFrz').classList.add('on'); aiPaint(AI.frz, AI.frzDet);
+    status('TRAIN AI · frame frozen (keyframes paused) — tap or drag to label, ▶ LIVE to resume.');
+  };
+  $('trainUndo').onclick = () => { const s = AID.samples.pop(); if (!s) return; aiProfiles(); aiSave(); AI.marks.pop(); status('TRAIN AI · removed last ' + s.c + ' label.'); };
+  $('trainClr').onclick = () => {
+    if (!AID.samples.length || !confirm('Delete all ' + AID.samples.length + ' TRAIN AI labels and reset CAM SCAN thresholds to defaults?')) return;
+    AID = { v: 1, samples: [], profiles: {} }; aiApply(); aiSave(); status('TRAIN AI · reset to default UK thresholds.');
+  };
+  aiApply();
+  const aiExport = () => ({ v: 1, store: AI_KEY, categories: AI_CATS, updated: AID.updated || null, thresholds: aiTH,
+    detectors: aiDets, profiles: AID.profiles, samples: AID.samples });
+
   $('kfBtn').onclick = () => {
-    if (!kfs.length) return status('No CAM SCAN keyframes yet — enable CAM SCAN while driving.');
+    if (!kfs.length && !AID.samples.length) return status('No CAM SCAN keyframes or TRAIN AI labels yet — enable CAM SCAN while driving.');
     save('export_keyframes.json', JSON.stringify({ v: 1, creator: 'Germanese Apex Mobile (@THEGERMANESECPT)', session: $('name').value || '', rig: rigTags,
       camera: { w: CW, h: CH, focal_px: FOCAL, mount_h_m: CAM_H, src_w: camV.videoWidth || null, src_h: camV.videoHeight || null,
-                jpg_w: KW, jpg_h: KH, jpg_focal_px: FOCAL * KW / CW, jpg_quality: KQ, jpg_every_n: 5 }, slates: slates.map(s => new Date(s.ts).toISOString()), keyframes: kfs }), 'application/json');
+                jpg_w: KW, jpg_h: KH, jpg_focal_px: FOCAL * KW / CW, jpg_quality: KQ, jpg_every_n: 5 }, slates: slates.map(s => new Date(s.ts).toISOString()), keyframes: kfs, ai_training: aiExport() }), 'application/json');
   };
 
   // ================= OFFLINE MAP · CACHE 10MI (OpenFreeMap style + vector tiles + sprites + glyphs + MapLibre → CacheStorage) =================
