@@ -408,6 +408,7 @@ html.gx-locked, html.gx-locked body { overflow:hidden; }
 </div>
 <header>
   <div class="brand">GERMANESE APEX // MOBILE<small>TACTICAL TELEMETRY RECORDER</small></div>
+  <button class="chip on" id="hdrVoice" style="margin-left:auto;margin-right:8px">VOICE: ON</button>
   <div class="badge">@THEGERMANESECPT</div>
 </header>
 
@@ -2193,18 +2194,36 @@ const _ADMIN_PASS  = '9482';
   function pickVoice() {
     if (!SPEECH) return;
     const v = speechSynthesis.getVoices() || [];
-    gbVoice = v.find(x => /en[-_]GB/i.test(x.lang) && /daniel|serena|kate|arthur|martha|google uk|uk english/i.test(x.name))
-           || v.find(x => /en[-_]GB/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null;
+    const gb = v.filter(x => /en[-_]GB/i.test(x.lang));
+    gbVoice = ['daniel', 'arthur', 'serena'].map(n => gb.find(x => x.name.toLowerCase().includes(n))).find(Boolean)
+           || gb.find(x => /kate|martha|google uk|uk english/i.test(x.name))
+           || gb.find(x => x.default) || gb[0] || v.find(x => /^en/i.test(x.lang)) || null;
   }
   if (SPEECH) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } }
   const voiceLive = () => SPEECH && X.voice && (navOn || S.rec);
+  function mkUtt(t) {
+    const u = new SpeechSynthesisUtterance(t);
+    if (gbVoice) u.voice = gbVoice; u.lang = gbVoice ? gbVoice.lang : 'en-GB';
+    u.volume = 1.0; u.rate = 1.02; u.pitch = 1;
+    return u;
+  }
+  // iOS Safari / Bluefy: the speech engine only unlocks when speak() runs synchronously inside a user tap
+  function voiceUnlock() {
+    if (!SPEECH) return;
+    try {
+      if (!gbVoice) pickVoice();
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume();
+      window.speechSynthesis.speak(mkUtt('Voice guidance active'));
+    } catch (e) {}
+  }
   function say(t, urgent, force) {
     if (!SPEECH || !X.voice || (!force && !(navOn || S.rec))) return;
     try {
+      if (!gbVoice) pickVoice();
       if (urgent) speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t);
-      if (gbVoice) u.voice = gbVoice; u.lang = gbVoice ? gbVoice.lang : 'en-GB'; u.rate = 1; u.pitch = 1;
-      speechSynthesis.speak(u);
+      speechSynthesis.resume();             // iOS can leave the queue paused after backgrounding / cancel
+      speechSynthesis.speak(mkUtt(t));
     } catch (e) {}
   }
   const vOnce = (k, t, urgent) => { if (vSaid.has(k) || !voiceLive()) return; vSaid.add(k); say(t, urgent); };
@@ -2243,13 +2262,17 @@ const _ADMIN_PASS  = '9482';
   function voiceUI() {
     const b = $('nbVoice'); b.classList.toggle('off', !X.voice || !SPEECH);
     b.textContent = !SPEECH ? '🔇 NO VOICE' : (X.voice ? '🔊' : '🔇') + ' VOICE NAV';
+    const h = $('hdrVoice'); h.classList.toggle('on', X.voice && SPEECH);
+    h.textContent = !SPEECH ? 'VOICE: N/A' : X.voice ? 'VOICE: ON' : 'VOICE: MUTE';
   }
-  $('nbVoice').onclick = () => {
+  function voiceToggle() {
     if (!SPEECH) return status('VOICE NAV: this browser has no speech synthesis.');
     X.voice = !X.voice; saveX(); voiceUI();
-    if (X.voice) { pickVoice(); say('Voice navigation on.', true, true); } else try { speechSynthesis.cancel(); } catch (e) {}
+    if (X.voice) { pickVoice(); voiceUnlock(); } else try { speechSynthesis.cancel(); } catch (e) {}
     status('VOICE NAV ' + (X.voice ? 'ON · ' + (gbVoice ? gbVoice.name + ' (' + gbVoice.lang + ')' : 'default voice') : 'MUTED'));
-  };
+  }
+  $('nbVoice').addEventListener('click', voiceToggle);
+  $('hdrVoice').addEventListener('click', voiceToggle);
   voiceUI();
 
   // ================= UK SPEED LIMIT SIGN + SPEED CAMERA ALERTS · free OSM Overpass =================
@@ -2790,7 +2813,7 @@ const _ADMIN_PASS  = '9482';
   $('name').oninput = savePrefs;
   $('rtBtn').onclick = () => { retraceOn = !retraceOn; $('retrace').classList.toggle('on', retraceOn); $('rtBtn').classList.toggle('on', retraceOn);
                                $('rtBtn').textContent = retraceOn ? '✕ CLOSE RETRACE' : '⟲ RETRACE STEPS'; ui(); };
-  $('rec').onclick = () => S.rec ? stop() : start();
+  $('rec').onclick = () => { if (!S.rec && X.voice) voiceUnlock(); S.rec ? stop() : start(); };
   $('resume').onclick = resume;
   // ---------------- OBD-II ECU (ELM327 over Web Bluetooth LE: UART services 0xFFF0 / 0xFFE0) ----------------
   const OBD_SVC = [0xFFF0, 0xFFE0, 0x18F0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
@@ -3107,7 +3130,7 @@ const _ADMIN_PASS  = '9482';
     if (on) say(dest ? 'Starting navigation to ' + destName() + (navRemM ? '. ' + sayDist(navRemM) + ' to go.' : '.') : 'Voice navigation ready.', true);
     setTimeout(() => { if (gl) gl.resize(); glKick = true; }, 80);
   }
-  $('navBtn').onclick = () => setNav(!navOn);
+  $('navBtn').onclick = () => { if (!navOn && X.voice) voiceUnlock(); setNav(!navOn); };
   $('navExit').onclick = () => setNav(false);
 
   // ---------- navigator + crew link wiring ----------
