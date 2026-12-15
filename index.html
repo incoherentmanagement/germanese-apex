@@ -2823,9 +2823,9 @@ const _ADMIN_PASS  = '9482';
       window.speechSynthesis.speak(mkUtt('Voice guidance active'));
     } catch (e) {}
   }
-  function say(t, urgent, force, cb) {     // cb: optional, fires once speech has finished (or could not start)
+  function say(t, urgent, force, cb, live) {   // cb: fires once speech has finished; live = wait up to 60 s for a fresh PC clone
     if (!SPEECH || !X.voice || (!force && !(navOn || S.rec))) { if (cb) cb(); return; }
-    if (cloneSay(t, urgent, cb)) return;    // MY CLONE: cached / PC-synthesised clip, falls back to ttsSay itself
+    if (cloneSay(t, urgent, cb, live)) return;   // MY CLONE: cached / PC-synthesised clip, falls back to ttsSay itself
     ttsSay(t, urgent, cb);
   }
   let ttsLast = null;                       // keep the utterance referenced: Chrome/iOS can GC it and never fire onend
@@ -2910,7 +2910,7 @@ const _ADMIN_PASS  = '9482';
 
   // ================= MY CLONE · your own zero-shot cloned voice, synthesised by the PC (GermaneseApex :5610) =================
   // IndexedDB first (instant + offline), else GET <server>/tts, cache, play via an unlocked <audio>; any miss -> ttsSay (en-GB).
-  const CLONE_DB = 'gx_cloned_voice_cache', clonePre = new Set();
+  const CLONE_DB = 'gx_cloned_voice_cache', clonePre = new Set(), CLONE_TTS_MS = 60000;   // live /tts: RTX 5070 Ti Chatterbox can take a while
   let cloneDown = 0, cloneAudio = null, cloneStop = null, cloneTok = 0, cloneQ = Promise.resolve(), cloneRecOn = false, cloneSilent = '', cloneUnlocked = false;
   const cloneMsg = t => { const m = $('cloneMsg'); if (m) m.textContent = t; };
   const cloneBase = () => { const u = String(X.cloneUrl || '').trim().replace(/\/+$/, ''); return !u ? '' : /^https?:\/\//i.test(u) ? u : 'http://' + u; };
@@ -2945,21 +2945,23 @@ const _ADMIN_PASS  = '9482';
       const c = st.count(); c.onsuccess = () => { if (c.result > 500) { let n = 60; st.openCursor().onsuccess = e => { const cur = e.target.result; if (cur && n-- > 0) { cur.delete(); cur.continue(); } }; } };
     } catch (e) {}
   }
-  async function cloneFetch(t, ms) {
+  async function cloneFetch(t, ms, live) {   // live: show "🎙 Cloning voice..." in the subtitle bar while the PC GPU generates
     const base = cloneBase();
     if (!base || cloneMixed() || navigator.onLine === false || Date.now() < cloneDown) return null;   // offline: no wait
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    const sub = live && $('jvToast'), subT = sub ? sub.textContent : '';
+    if (sub && sub.style.display !== 'none') sub.textContent = subT + '\n🎙 Cloning voice...';
     try {
       const r = await fetch(base + '/tts?text=' + encodeURIComponent(t), { headers: { 'X-Room': cloneRoom() }, signal: ac.signal, cache: 'no-store' });
       if (!r.ok) { if (r.status === 403) cloneMsg('✕ PC rejected the room code: use the same ROOM CODE as CONVOY on the PC.'); return null; }
       const ab = await r.arrayBuffer(); if (ab.byteLength < 100) return null;
       idbPut(cloneKey(t), ab); return ab;
     } catch (e) { cloneDown = Date.now() + (e && e.name === 'AbortError' ? 10000 : 30000); return null; }
-    finally { clearTimeout(tm); }
+    finally { clearTimeout(tm); if (sub && sub.textContent === subT + '\n🎙 Cloning voice...') sub.textContent = subT; }
   }
   async function clonePrefetch(t) {
     if (!X.clone || clonePre.has(t)) return; clonePre.add(t);
-    if (!(await cloneGet(t))) cloneFetch(t, 20000);
+    if (!(await cloneGet(t))) cloneFetch(t, CLONE_TTS_MS);
   }
   function clonePlay(ab) {
     return new Promise(ok => {
@@ -2982,10 +2984,10 @@ const _ADMIN_PASS  = '9482';
     } catch (e) {}
   }
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (X.clone && !cloneUnlocked) { cloneUnlocked = true; cloneUnlock(); } }, { capture: true, passive: true }));
-  function cloneSay(t, urgent, cb) {   // true = handled here (cloned clip, or its own en-GB fallback); cb = finished
+  function cloneSay(t, urgent, cb, live) {   // true = handled here (cloned clip, or its own en-GB fallback); cb = finished
     if (!X.clone || (!cloneBase() && !X.clonePack)) return false;      // voice pack: works with no server at all
     if (urgent) { ++cloneTok; if (cloneStop) cloneStop(); try { speechSynthesis.cancel(); } catch (e) {} }
-    const tok = cloneTok, fin = () => { if (cb) cb(); }, get = cloneGet(t).then(ab => ab || cloneFetch(t, urgent ? 3500 : 6000));
+    const tok = cloneTok, fin = () => { if (cb) cb(); }, get = cloneGet(t).then(ab => ab || cloneFetch(t, live ? CLONE_TTS_MS : urgent ? 3500 : 6000, live));
     cloneQ = (urgent ? Promise.resolve() : cloneQ).then(async () => {
       const ab = await get;
       if (tok !== cloneTok) return fin();                           // superseded by an urgent call-out
@@ -3185,7 +3187,7 @@ const _ADMIN_PASS  = '9482';
     jvToast('MIMZY ▸ ' + reply, Math.max(6000, reply.length * 90));
     // hands-free: once he has finished speaking, pause 400 ms and listen again (safety timer in case onend never fires)
     const next = jvOnce(() => { jv.talk = false; setTimeout(() => { if (jv.act && g === jv.gen && !jv.on) jvListen(); }, 400); });
-    if (X.voice) { jv.talk = true; say(reply, true, true, next); setTimeout(next, reply.length * 110 + 9000); jvBarge(jv.gen); }
+    if (X.voice) { jv.talk = true; say(reply, true, true, next, true); setTimeout(next, reply.length * 110 + (X.clone ? CLONE_TTS_MS : 0) + 9000); jvBarge(jv.gen); }
     else setTimeout(next, 1500);
   }
   // ✋ barge-in: tap MIMZY (any phone) or talk over him (non-iOS: a mic level meter while he speaks) -> hush + listen now
