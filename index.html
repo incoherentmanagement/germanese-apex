@@ -708,7 +708,8 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
 </div>
 <header>
   <div class="brand">GERMANESE APEX // MOBILE<small>TACTICAL TELEMETRY RECORDER</small></div>
-  <button class="chip on" id="hdrVoice" style="margin-left:auto;margin-right:8px">VOICE: ON</button>
+  <button class="chip" id="jvBtn" style="margin-left:auto;margin-right:6px" aria-label="Ask J.A.R.V.I.S.">🎙 JARVIS</button>
+  <button class="chip on" id="hdrVoice" style="margin-right:8px">VOICE: ON</button>
   <div class="badge">@THEGERMANESECPT</div>
 </header>
 <div class="uxBar" id="uxBar">
@@ -942,8 +943,9 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
   </div>
   <button class="tool crew" id="crewGo">CONNECT &amp; SHARE LOCATION</button>
   <div class="meta" id="crewMsg">Everyone with the same room code sees each other live. Beacons are AES-256 encrypted with a key derived from the room code.</div>
-  <div class="crewin" style="margin-top:8px"><input id="cloneUrl" maxlength="100" placeholder="CLONE SERVER URL · http://192.168.1.20:5610" autocomplete="off" spellcheck="false" inputmode="url"></div>
+  <div class="crewin" style="margin-top:8px"><input id="cloneUrl" maxlength="100" placeholder="Clone Server URL · http://192.168.1.20:5610" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" style="text-transform:none;letter-spacing:.02em"></div>
   <div class="fbtns" style="margin-top:6px"><button id="cloneMode">VOICE: UK TTS</button><button id="cloneRec">🎙 RECORD SAMPLE</button></div>
+  <div class="fbtns" style="margin-top:6px"><button id="clonePackBtn">📥 IMPORT VOICE PACK</button><input id="clonePackFile" type="file" accept=".json,application/json" hidden></div>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;font-size:11px;letter-spacing:.06em;color:var(--cy)">VOICE VOL<input id="vVol" type="range" min="20" max="150" step="5" value="100" style="flex:1;accent-color:var(--gd)" aria-label="Voice volume"><span id="vVolOut" style="min-width:38px;text-align:right;color:var(--gd)">100%</span></label>
   <div class="meta" id="cloneMsg">MY CLONE speaks every turn and street name in your own voice, synthesised by the PC (Germanese Apex · VOICE pill → CLONE) using the room code above. Clips are cached on this phone; offline it falls back to the UK en-GB voice.</div>
   <div id="crewList"></div>
@@ -970,6 +972,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
   <button id="shareCard" disabled>⇪ SHARE CARD .PNG</button>
 </div>
 <div id="status">Ready. Pick a mode, tap START and allow Location + Motion access.</div>
+<div id="jvToast" role="status" aria-live="polite" style="position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9000;display:none;padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.82);border:1px solid var(--cy);color:#fff;font-size:14px;line-height:1.35;letter-spacing:.02em;text-transform:none;white-space:pre-line;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)"></div>
 <div class="meta">
   Fully offline: GPS, motion and orientation sensors are recorded on the phone and stored locally, so you can stop, close the page and
   resume later. Safari only grants Location/Motion on <b>https://</b> pages (GitHub Pages works). Mount the phone firmly and tap
@@ -2903,6 +2906,8 @@ const _ADMIN_PASS  = '9482';
   const cloneRoom = () => ($('room').value || X.room || 'GERMANESE-KENT').trim().toUpperCase();
   const cloneMixed = () => location.protocol === 'https:' && /^http:/i.test(cloneBase());
   const cloneKey = t => (X.cloneRef || '0') + '|' + t;
+  const cloneClean = t => String(t).replace(/[^\p{L}\p{N} .,:\-']/gu, '').trim().slice(0, 240);   // = PC clone_clean (voice-pack keys)
+  const cloneGet = t => idbGet(cloneKey(t)).then(ab => ab || (cloneClean(t) !== t ? idbGet(cloneKey(cloneClean(t))) : null));
   const MIXED = '⚠ This page is https but the clone server is http: the phone browser blocks that. Use an https URL to the PC (e.g. a Tailscale Serve / cloudflared tunnel) or open the app over http on your LAN. Using the UK voice meanwhile.';
   function encodeWav(f, sr) {
     const b = new ArrayBuffer(44 + f.length * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
@@ -2923,10 +2928,10 @@ const _ADMIN_PASS  = '9482';
     try { const db = await cloneDb(); return await new Promise(ok => { const q = db.transaction('clips').objectStore('clips').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); }
     catch (e) { return null; }
   }
-  async function idbPut(k, ab) {   // ArrayBuffer (safer than Blob in older iOS IndexedDB); trims to ~300 clips
+  async function idbPut(k, ab) {   // ArrayBuffer (safer than Blob in older iOS IndexedDB); trims to ~500 clips (room for a voice pack)
     try {
       const st = (await cloneDb()).transaction('clips', 'readwrite').objectStore('clips'); st.put(ab, k);
-      const c = st.count(); c.onsuccess = () => { if (c.result > 300) { let n = 60; st.openCursor().onsuccess = e => { const cur = e.target.result; if (cur && n-- > 0) { cur.delete(); cur.continue(); } }; } };
+      const c = st.count(); c.onsuccess = () => { if (c.result > 500) { let n = 60; st.openCursor().onsuccess = e => { const cur = e.target.result; if (cur && n-- > 0) { cur.delete(); cur.continue(); } }; } };
     } catch (e) {}
   }
   async function cloneFetch(t, ms) {
@@ -2943,7 +2948,7 @@ const _ADMIN_PASS  = '9482';
   }
   async function clonePrefetch(t) {
     if (!X.clone || clonePre.has(t)) return; clonePre.add(t);
-    if (!(await idbGet(cloneKey(t)))) cloneFetch(t, 20000);
+    if (!(await cloneGet(t))) cloneFetch(t, 20000);
   }
   function clonePlay(ab) {
     return new Promise(ok => {
@@ -2967,9 +2972,9 @@ const _ADMIN_PASS  = '9482';
   }
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (X.clone && !cloneUnlocked) { cloneUnlocked = true; cloneUnlock(); } }, { capture: true, passive: true }));
   function cloneSay(t, urgent) {   // true = handled here (cloned clip, or its own en-GB fallback)
-    if (!X.clone || !cloneBase()) return false;
+    if (!X.clone || (!cloneBase() && !X.clonePack)) return false;      // voice pack: works with no server at all
     if (urgent) { ++cloneTok; if (cloneStop) cloneStop(); try { speechSynthesis.cancel(); } catch (e) {} }
-    const tok = cloneTok, get = idbGet(cloneKey(t)).then(ab => ab || cloneFetch(t, urgent ? 3500 : 6000));
+    const tok = cloneTok, get = cloneGet(t).then(ab => ab || cloneFetch(t, urgent ? 3500 : 6000));
     cloneQ = (urgent ? Promise.resolve() : cloneQ).then(async () => {
       const ab = await get;
       if (tok !== cloneTok) return;                                 // superseded by an urgent call-out
@@ -3033,8 +3038,81 @@ const _ADMIN_PASS  = '9482';
   });
   $('cloneRec').addEventListener('click', cloneRecord);
   $('cloneUrl').value = X.cloneUrl || '';
-  $('cloneUrl').addEventListener('change', e => { X.cloneUrl = e.target.value.trim(); saveX(); clonePing(); });
+  $('cloneUrl').addEventListener('change', e => {   // no trailing slashes, lower-case scheme (iOS auto-caps "Http://")
+    const v = e.target.value.trim().replace(/\/+$/, '').replace(/^https?:\/\//i, m => m.toLowerCase());
+    e.target.value = X.cloneUrl = v; saveX(); clonePing();
+  });
+  // 📥 IMPORT VOICE PACK: Logs/germanese_voice_pack.json from the PC (📦 EXPORT PACK) -> IndexedDB, 100% offline clone voice
+  $('clonePackBtn').addEventListener('click', () => $('clonePackFile').click());
+  $('clonePackFile').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      cloneMsg('Importing voice pack…');
+      const p = JSON.parse(await f.text());
+      if (!p || p.format !== 'germanese-voice-pack' || !p.refh || !Array.isArray(p.clips)) throw new Error('not a Germanese voice pack');
+      const st = (await cloneDb()).transaction('clips', 'readwrite'), os = st.objectStore('clips'); let n = 0;
+      for (const c of p.clips) {
+        if (!c || !c.text || !c.wav) continue;
+        const b = atob(c.wav), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        if (u.length > 100) { os.put(u.buffer, p.refh + '|' + cloneClean(c.text)); n++; }
+      }
+      await new Promise((ok, no) => { st.oncomplete = ok; st.onerror = st.onabort = () => no(st.error || new Error('storage full')); });
+      X.cloneRef = p.refh; X.clonePack = { n, refh: p.refh, at: p.created || '' }; X.clone = true; saveX(); clonePre.clear(); cloneUI();
+      cloneUnlocked = true; cloneUnlock();
+      cloneMsg('✓ VOICE PACK: ' + n + ' cloned clips stored on this phone. MY CLONE now speaks them offline, no tunnel needed (other phrases use the UK voice).');
+      say('Voice pack loaded. This is your Germanese Apex voice.', true, true);
+    } catch (err) { cloneMsg('✕ IMPORT VOICE PACK: ' + (err && err.message || err)); }
+  });
   cloneUI(); if (X.clone && cloneBase()) setTimeout(clonePing, 1500);
+
+  // ================= 🎙 J.A.R.V.I.S. · hands-free co-pilot: speech -> PC POST /jarvis (LLM) -> subtitle + MY CLONE / en-GB voice =================
+  const jv = { on: false, rec: null, t: 0 };
+  function jvToast(t, ms) {
+    const el = $('jvToast'); el.textContent = t; el.style.display = 'block';
+    clearTimeout(jv.t); jv.t = setTimeout(() => { el.style.display = 'none'; }, ms || 9000);
+  }
+  function jvCtx() {
+    const v = last && last.v != null ? spdU(last.v * 3.6) : null;
+    return { speed: v != null ? Math.round(v) : null, unit: spdL().toLowerCase(), dest: dest ? destName() : '', mode: S.mode };
+  }
+  function jvLocal(q) {   // offline fallback when the PC is unreachable
+    const c = jvCtx(); q = q.toLowerCase();
+    if (/speed|fast|slow/.test(q)) return c.speed != null ? 'We are doing ' + c.speed + ' ' + c.unit + ', Sir.' : 'No GPS speed yet, Sir.';
+    if (/where|destination|route|arriv/.test(q)) return c.dest ? 'We are heading to ' + c.dest + ', Sir.' : 'No destination is set, Sir.';
+    if (/time|clock/.test(q)) return 'It is ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ', Sir.';
+    if (/thank/.test(q)) return 'Always a pleasure, Sir.';
+    if (/joke|funny/.test(q)) return 'I would tell you a joke about the brakes, Sir, but I fear it would not stop.';
+    return 'I cannot reach the PC just now, Sir, so I am running on my wits alone. Do ask me about speed, time or the route.';
+  }
+  async function jvAsk(q) {
+    jvToast('YOU ▸ ' + q + '\nJ.A.R.V.I.S. thinking…', 30000);
+    let reply = '';
+    if (cloneBase() && !cloneMixed() && navigator.onLine !== false) {
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 30000);
+      try {
+        const r = await fetch(cloneBase() + '/jarvis', { method: 'POST', headers: { 'X-Room': cloneRoom(), 'Content-Type': 'application/json' },
+                                                       body: JSON.stringify({ text: q, ctx: jvCtx() }), signal: ac.signal, cache: 'no-store' });
+        if (r.ok) reply = String((await r.json()).reply || '');
+      } catch (e) {} finally { clearTimeout(tm); }
+    }
+    reply = reply || jvLocal(q);
+    jvToast('J.A.R.V.I.S. ▸ ' + reply, Math.max(6000, reply.length * 90));
+    if (X.voice) say(reply, true, true);
+  }
+  function jvUI(on) { const b = $('jvBtn'); jv.on = on; b.classList.toggle('on', on); b.textContent = on ? '● LISTENING' : '🎙 JARVIS'; }
+  $('jvBtn').addEventListener('click', () => {
+    if (jv.on) { try { jv.rec.stop(); } catch (e) {} return; }
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}   // iOS: unlock TTS in the tap
+    if (X.clone) { cloneUnlocked = true; cloneUnlock(); }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { const q = prompt('Ask J.A.R.V.I.S.:'); if (q && q.trim()) jvAsk(q.trim()); return; }   // no speech API: type it
+    const r = jv.rec = new SR(); r.lang = 'en-GB'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+    let fin = '';
+    r.onresult = e => { let t = ''; for (const x of e.results) t += x[0].transcript; fin = t; jvToast('YOU ▸ ' + t + ' …', 8000); };
+    r.onerror = e => { jvUI(false); if (e.error !== 'aborted' && e.error !== 'no-speech') { fin = null; jvToast('J.A.R.V.I.S. ▸ microphone unavailable (' + e.error + ').', 5000); } };
+    r.onend = () => { jvUI(false); if (fin === null) return; if (fin.trim()) jvAsk(fin.trim()); else jvToast('J.A.R.V.I.S. ▸ I did not catch that, Sir.', 3500); };
+    try { r.start(); jvUI(true); jvToast('🎙 Listening, Sir…', 8000); } catch (e) { jvUI(false); }
+  });
 
   // ================= UK SPEED LIMIT SIGN + SPEED CAMERA ALERTS · free OSM Overpass =================
   const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
