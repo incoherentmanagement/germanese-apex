@@ -475,6 +475,9 @@ canvas#gball, canvas#bump, canvas#hor, canvas#arrow, canvas#spark, canvas#incl, 
 .chip:active, .tool:active, .btns button:active, #rec:active { transform:scale(.97); }
 .chip.on { background:var(--tint); border-color:color-mix(in srgb, var(--gd) 70%, transparent); color:var(--gd); }
 .chip.red { color:var(--rd); border-color:color-mix(in srgb, var(--rd) 45%, transparent); }
+#jvBtn.jv-live { color:var(--cy); border-color:var(--cy); box-shadow:0 0 10px color-mix(in srgb, var(--cy) 55%, transparent), inset 0 0 6px color-mix(in srgb, var(--gd) 45%, transparent); animation:jvGlow 2.4s ease-in-out infinite; }
+@keyframes jvGlow { 50% { box-shadow:0 0 16px color-mix(in srgb, var(--gd) 60%, transparent), inset 0 0 8px color-mix(in srgb, var(--cy) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { #jvBtn.jv-live { animation:none; } }
 .seg { border-radius:10px; overflow:hidden; border:1px solid var(--hair2); flex:none; }
 .seg .chip { border:none; border-radius:0; }
 .seg .chip + .chip { border-left:1px solid var(--hair); }
@@ -2761,7 +2764,11 @@ const _ADMIN_PASS  = '9482';
     let uri = ''; try { uri = localStorage.getItem('gx_voice_uri') || ''; } catch (e) {}
     const chosen = uri && v.find(x => x.voiceURI === uri);
     if (chosen) { gbVoice = chosen; return; }
-    gbVoice = ['daniel', 'serena', 'arthur', 'martha'].map(n => gb.find(x => x.name.toLowerCase().includes(n))).find(Boolean)
+    // most natural first: Enhanced/Premium/Neural builds of the named UK voices, then any premium en-GB, then the plain named ones
+    const HQ = x => /premium|enhanced|neural|natural/i.test(x.name + ' ' + x.voiceURI);
+    const NM = ['arthur', 'daniel', 'serena', 'martha', 'google uk english male'], has = n => x => x.name.toLowerCase().includes(n);
+    gbVoice = NM.map(n => gb.find(x => has(n)(x) && HQ(x))).find(Boolean) || gb.find(HQ)
+           || NM.map(n => gb.find(has(n))).find(Boolean)
            || gb.find(x => /kate|google uk|uk english/i.test(x.name))
            || gb.find(x => x.localService) || gb.find(x => x.default) || gb[0]
            || v.find(x => /^en/i.test(x.lang)) || null;   // null = browser default voice with lang en-GB
@@ -2801,7 +2808,7 @@ const _ADMIN_PASS  = '9482';
   function mkUtt(t) {
     const u = new SpeechSynthesisUtterance(t);
     if (gbVoice) u.voice = gbVoice; u.lang = gbVoice ? gbVoice.lang : 'en-GB';
-    u.volume = Math.min(1, vVol); u.rate = 1.02; u.pitch = 1;
+    u.volume = Math.min(1, vVol); u.rate = 0.96; u.pitch = 0.98;   // natural conversational pacing
     return u;
   }
   // iOS Safari / Bluefy: the speech engine only unlocks when speak() runs synchronously inside a user tap
@@ -2815,18 +2822,20 @@ const _ADMIN_PASS  = '9482';
       window.speechSynthesis.speak(mkUtt('Voice guidance active'));
     } catch (e) {}
   }
-  function say(t, urgent, force) {
-    if (!SPEECH || !X.voice || (!force && !(navOn || S.rec))) return;
-    if (cloneSay(t, urgent)) return;        // MY CLONE: cached / PC-synthesised clip, falls back to ttsSay itself
-    ttsSay(t, urgent);
+  function say(t, urgent, force, cb) {     // cb: optional, fires once speech has finished (or could not start)
+    if (!SPEECH || !X.voice || (!force && !(navOn || S.rec))) { if (cb) cb(); return; }
+    if (cloneSay(t, urgent, cb)) return;    // MY CLONE: cached / PC-synthesised clip, falls back to ttsSay itself
+    ttsSay(t, urgent, cb);
   }
-  function ttsSay(t, urgent) {
+  let ttsLast = null;                       // keep the utterance referenced: Chrome/iOS can GC it and never fire onend
+  function ttsSay(t, urgent, cb) {
     try {
       if (!gbVoice) pickVoice();
       if (urgent) speechSynthesis.cancel();
       speechSynthesis.resume();             // iOS can leave the queue paused after backgrounding / cancel
-      speechSynthesis.speak(mkUtt(t));
-    } catch (e) {}
+      const u = ttsLast = mkUtt(t); if (cb) u.onend = u.onerror = () => cb();
+      speechSynthesis.speak(u);
+    } catch (e) { if (cb) cb(); }
   }
   const vOnce = (k, t, urgent) => { if (vSaid.has(k) || !voiceLive()) return; vSaid.add(k); say(t, urgent); };
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -2972,15 +2981,17 @@ const _ADMIN_PASS  = '9482';
     } catch (e) {}
   }
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (X.clone && !cloneUnlocked) { cloneUnlocked = true; cloneUnlock(); } }, { capture: true, passive: true }));
-  function cloneSay(t, urgent) {   // true = handled here (cloned clip, or its own en-GB fallback)
+  function cloneSay(t, urgent, cb) {   // true = handled here (cloned clip, or its own en-GB fallback); cb = finished
     if (!X.clone || (!cloneBase() && !X.clonePack)) return false;      // voice pack: works with no server at all
     if (urgent) { ++cloneTok; if (cloneStop) cloneStop(); try { speechSynthesis.cancel(); } catch (e) {} }
-    const tok = cloneTok, get = cloneGet(t).then(ab => ab || cloneFetch(t, urgent ? 3500 : 6000));
+    const tok = cloneTok, fin = () => { if (cb) cb(); }, get = cloneGet(t).then(ab => ab || cloneFetch(t, urgent ? 3500 : 6000));
     cloneQ = (urgent ? Promise.resolve() : cloneQ).then(async () => {
       const ab = await get;
-      if (tok !== cloneTok) return;                                 // superseded by an urgent call-out
-      if (!ab || (!(await clonePlay(ab)) && tok === cloneTok)) ttsSay(t, urgent);
-    }).catch(() => {});
+      if (tok !== cloneTok) return fin();                           // superseded by an urgent call-out
+      if (!ab) return ttsSay(t, urgent, cb);
+      if (await clonePlay(ab)) return fin();
+      if (tok === cloneTok) ttsSay(t, urgent, cb); else fin();
+    }).catch(fin);
     return true;
   }
   async function clonePing() {
@@ -3067,7 +3078,10 @@ const _ADMIN_PASS  = '9482';
   cloneUI(); if (X.clone && cloneBase()) setTimeout(clonePing, 1500);
 
   // ================= 🎙 J.A.R.V.I.S. · hands-free co-pilot: speech -> PC POST /jarvis (LLM) -> subtitle + MY CLONE / en-GB voice =================
-  const jv = { on: false, rec: null, t: 0 };
+  // jv.act = hands-free mode ON (button toggle); jv.on = recogniser running; jv.gen bumps on every toggle so stale callbacks die
+  const jv = { on: false, act: false, rec: null, t: 0, miss: 0, gen: 0 };
+  const JV_BYE = /\b(stand(ing)? down|thanks?,? jarvis|thank you,? jarvis|that'?s all,? jarvis|goodbye,? jarvis)\b/i;
+  const jvOnce = f => { let d = false; return () => { if (!d) { d = true; f(); } }; };
   function jvToast(t, ms) {
     const el = $('jvToast'); el.textContent = t; el.style.display = 'block';
     clearTimeout(jv.t); jv.t = setTimeout(() => { el.style.display = 'none'; }, ms || 9000);
@@ -3086,6 +3100,11 @@ const _ADMIN_PASS  = '9482';
     return 'I cannot reach the PC just now, Sir, so I am running on my wits alone. Do ask me about speed, time or the route.';
   }
   async function jvAsk(q) {
+    if (jv.act && q.length < 40 && JV_BYE.test(q)) {
+      jvSet(false); const r = 'Very good, Sir. Standing down.';
+      jvToast('J.A.R.V.I.S. ▸ ' + r, 5000); if (X.voice) say(r, true, true); return;
+    }
+    const g = jv.gen;
     jvToast('YOU ▸ ' + q + '\nJ.A.R.V.I.S. thinking…', 30000);
     let reply = '';
     if (cloneBase() && !cloneMixed() && navigator.onLine !== false) {
@@ -3098,9 +3117,20 @@ const _ADMIN_PASS  = '9482';
     }
     reply = reply || jvLocal(q);
     jvToast('J.A.R.V.I.S. ▸ ' + reply, Math.max(6000, reply.length * 90));
-    if (X.voice) say(reply, true, true);
+    // hands-free: once he has finished speaking, pause 400 ms and listen again (safety timer in case onend never fires)
+    const next = jvOnce(() => setTimeout(() => { if (jv.act && g === jv.gen && !jv.on) jvListen(); }, 400));
+    if (X.voice) { say(reply, true, true, next); setTimeout(next, reply.length * 110 + 9000); }
+    else setTimeout(next, 1500);
   }
-  function jvUI(on) { const b = $('jvBtn'); jv.on = on; b.classList.toggle('on', on); b.textContent = on ? '● LISTENING' : '🎙 JARVIS'; }
+  function jvUI() {
+    const b = $('jvBtn'); b.classList.toggle('on', jv.act || jv.on); b.classList.toggle('jv-live', jv.act);
+    b.textContent = jv.on ? '● LISTENING' : jv.act ? 'JARVIS: ON' : '🎙 JARVIS'; b.setAttribute('aria-pressed', String(jv.act));
+  }
+  function jvSet(on) {
+    jv.act = on; jv.gen++; jv.miss = 0;
+    if (!on && jv.rec) try { jv.rec.abort(); } catch (e) {}
+    jvUI();
+  }
   // inline "Ask Jarvis…" box: iOS keyboard 🎙 dictation works here even when webkitSpeechRecognition does not
   function jvBox(show, focus) {
     const f = $('jvAskBox'); f.style.display = show ? 'flex' : 'none';
@@ -3113,27 +3143,37 @@ const _ADMIN_PASS  = '9482';
   $('jvAskX').addEventListener('click', () => { $('jvAskIn').blur(); jvBox(false); });
   function jvFallback(why) { jvToast('J.A.R.V.I.S. ▸ ' + why + ' — type or dictate below, Sir.', 7000); jvBox(true, true); }
   $('jvBtn').addEventListener('click', () => {
-    if (jv.on) { try { jv.rec.stop(); } catch (e) {} return; }
+    if (jv.act) { jvSet(false); try { speechSynthesis.cancel(); } catch (e) {} jvToast('J.A.R.V.I.S. ▸ Standing by, Sir.', 3000); return; }
     try { window.__gaAudioUnlock && window.__gaAudioUnlock(true); } catch (e) {}   // iOS: AudioContext resume + silent pulse, in the tap
     try { speechSynthesis.resume(); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
     if (X.clone) { cloneUnlocked = true; cloneUnlock(); }
+    jvSet(true); jvListen();
+  });
+  function jvListen() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { jvFallback('Speech recognition is not supported here'); return; }   // focus inside the tap -> keyboard opens
-    let r; try { r = jv.rec = new SR(); } catch (e) { jvFallback('Speech recognition unavailable'); return; }
+    if (!SR) { jvSet(false); jvFallback('Speech recognition is not supported here'); return; }   // focus inside the tap -> keyboard opens
+    let r; try { r = jv.rec = new SR(); } catch (e) { jvSet(false); jvFallback('Speech recognition unavailable'); return; }
     r.lang = 'en-GB'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
-    let fin = '', err = '', done = false;
+    const g = jv.gen; let fin = '', err = '', done = false;
     const wd = setTimeout(() => { try { r.stop(); } catch (e) {} }, 12000);   // iOS can hang without ever firing onend
     r.onresult = e => { let t = ''; for (const x of e.results) t += x[0].transcript; fin = t; jvToast('YOU ▸ ' + t + ' …', 8000); };
     r.onerror = e => { err = e.error || 'error'; };
     r.onend = () => {
-      if (done) return; done = true; clearTimeout(wd); jvUI(false);
-      if (fin.trim()) { jvBox(false); jvAsk(fin.trim()); return; }
+      if (done) return; done = true; clearTimeout(wd); jv.on = false; if (jv.rec === r) jv.rec = null; jvUI();
+      if (g !== jv.gen) return;                                       // toggled off meanwhile
+      if (fin.trim()) { jv.miss = 0; jvBox(false); jvAsk(fin.trim()); return; }
+      // silence while hands-free: quietly listen again (stand by after ~15 silent rounds to spare the battery)
+      if (jv.act && (!err || err === 'no-speech' || err === 'aborted') && ++jv.miss < 15) {
+        setTimeout(() => { if (jv.act && g === jv.gen && !jv.on) jvListen(); }, 400); return;
+      }
       const W = { 'no-speech': 'No voice detected', 'not-allowed': 'Microphone permission denied', 'service-not-allowed': 'Speech service blocked (enable Siri & Dictation)',
                   'audio-capture': 'No microphone available', network: 'Speech service offline', aborted: 'Listening stopped' };
-      jvFallback(err ? (W[err] || 'Mic error (' + err + ')') : 'No voice detected');
+      const quiet = jv.miss >= 15; jvSet(false);
+      jvFallback(quiet ? 'No voice for a while, so I am standing by' : err ? (W[err] || 'Mic error (' + err + ')') : 'No voice detected');
     };
-    try { r.start(); jvUI(true); jvBox(false); jvToast('🎙 Listening…', 12000); } catch (e) { clearTimeout(wd); jvUI(false); jvFallback('Could not start the mic (' + (e.name || e) + ')'); }
-  });
+    try { r.start(); jv.on = true; jvUI(); jvBox(false); jvToast('🎙 Listening…', 12000); }
+    catch (e) { clearTimeout(wd); jv.on = false; jvSet(false); jvFallback('Could not start the mic (' + (e.name || e) + ')'); }
+  }
 
   // ================= UK SPEED LIMIT SIGN + SPEED CAMERA ALERTS · free OSM Overpass =================
   const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
