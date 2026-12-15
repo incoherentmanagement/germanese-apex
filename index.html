@@ -973,6 +973,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
 </div>
 <div id="status">Ready. Pick a mode, tap START and allow Location + Motion access.</div>
 <div id="jvToast" role="status" aria-live="polite" style="position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9000;display:none;padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.82);border:1px solid var(--cy);color:#fff;font-size:14px;line-height:1.35;letter-spacing:.02em;text-transform:none;white-space:pre-line;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)"></div>
+<form id="jvAskBox" autocomplete="off" style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9001;display:none;gap:6px;padding:8px;border-radius:12px;background:rgba(0,0,0,.88);border:1px solid var(--cy)"><input id="jvAskIn" type="text" enterkeyhint="send" placeholder="Ask Jarvis… (tap 🎙 on the keyboard to dictate)" style="flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--cy);background:#000;color:#fff"><button type="submit" class="chip">ASK</button><button type="button" class="chip" id="jvAskX" aria-label="Close">✕</button></form>
 <div class="meta">
   Fully offline: GPS, motion and orientation sensors are recorded on the phone and stored locally, so you can stop, close the page and
   resume later. Safari only grants Location/Motion on <b>https://</b> pages (GitHub Pages works). Mount the phone firmly and tap
@@ -3100,18 +3101,38 @@ const _ADMIN_PASS  = '9482';
     if (X.voice) say(reply, true, true);
   }
   function jvUI(on) { const b = $('jvBtn'); jv.on = on; b.classList.toggle('on', on); b.textContent = on ? '● LISTENING' : '🎙 JARVIS'; }
+  // inline "Ask Jarvis…" box: iOS keyboard 🎙 dictation works here even when webkitSpeechRecognition does not
+  function jvBox(show, focus) {
+    const f = $('jvAskBox'); f.style.display = show ? 'flex' : 'none';
+    if (show && focus) try { $('jvAskIn').focus(); } catch (e) {}
+  }
+  $('jvAskBox').addEventListener('submit', e => {
+    e.preventDefault(); const i = $('jvAskIn'), q = i.value.trim(); if (!q) return;
+    i.value = ''; i.blur(); jvBox(false); jvAsk(q);
+  });
+  $('jvAskX').addEventListener('click', () => { $('jvAskIn').blur(); jvBox(false); });
+  function jvFallback(why) { jvToast('J.A.R.V.I.S. ▸ ' + why + ' — type or dictate below, Sir.', 7000); jvBox(true, true); }
   $('jvBtn').addEventListener('click', () => {
     if (jv.on) { try { jv.rec.stop(); } catch (e) {} return; }
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}   // iOS: unlock TTS in the tap
+    try { window.__gaAudioUnlock && window.__gaAudioUnlock(true); } catch (e) {}   // iOS: AudioContext resume + silent pulse, in the tap
+    try { speechSynthesis.resume(); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
     if (X.clone) { cloneUnlocked = true; cloneUnlock(); }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { const q = prompt('Ask J.A.R.V.I.S.:'); if (q && q.trim()) jvAsk(q.trim()); return; }   // no speech API: type it
-    const r = jv.rec = new SR(); r.lang = 'en-GB'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
-    let fin = '';
+    if (!SR) { jvFallback('Speech recognition is not supported here'); return; }   // focus inside the tap -> keyboard opens
+    let r; try { r = jv.rec = new SR(); } catch (e) { jvFallback('Speech recognition unavailable'); return; }
+    r.lang = 'en-GB'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+    let fin = '', err = '', done = false;
+    const wd = setTimeout(() => { try { r.stop(); } catch (e) {} }, 12000);   // iOS can hang without ever firing onend
     r.onresult = e => { let t = ''; for (const x of e.results) t += x[0].transcript; fin = t; jvToast('YOU ▸ ' + t + ' …', 8000); };
-    r.onerror = e => { jvUI(false); if (e.error !== 'aborted' && e.error !== 'no-speech') { fin = null; jvToast('J.A.R.V.I.S. ▸ microphone unavailable (' + e.error + ').', 5000); } };
-    r.onend = () => { jvUI(false); if (fin === null) return; if (fin.trim()) jvAsk(fin.trim()); else jvToast('J.A.R.V.I.S. ▸ I did not catch that, Sir.', 3500); };
-    try { r.start(); jvUI(true); jvToast('🎙 Listening, Sir…', 8000); } catch (e) { jvUI(false); }
+    r.onerror = e => { err = e.error || 'error'; };
+    r.onend = () => {
+      if (done) return; done = true; clearTimeout(wd); jvUI(false);
+      if (fin.trim()) { jvBox(false); jvAsk(fin.trim()); return; }
+      const W = { 'no-speech': 'No voice detected', 'not-allowed': 'Microphone permission denied', 'service-not-allowed': 'Speech service blocked (enable Siri & Dictation)',
+                  'audio-capture': 'No microphone available', network: 'Speech service offline', aborted: 'Listening stopped' };
+      jvFallback(err ? (W[err] || 'Mic error (' + err + ')') : 'No voice detected');
+    };
+    try { r.start(); jvUI(true); jvBox(false); jvToast('🎙 Listening…', 12000); } catch (e) { clearTimeout(wd); jvUI(false); jvFallback('Could not start the mic (' + (e.name || e) + ')'); }
   });
 
   // ================= UK SPEED LIMIT SIGN + SPEED CAMERA ALERTS · free OSM Overpass =================
