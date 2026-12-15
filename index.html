@@ -947,6 +947,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
   <button class="tool crew" id="crewGo">CONNECT &amp; SHARE LOCATION</button>
   <div class="meta" id="crewMsg">Everyone with the same room code sees each other live. Beacons are AES-256 encrypted with a key derived from the room code.</div>
   <div class="crewin" style="margin-top:8px"><input id="cloneUrl" maxlength="100" placeholder="Clone Server URL · http://192.168.1.20:5610" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" style="text-transform:none;letter-spacing:.02em"></div>
+  <div class="crewin" style="margin-top:6px"><input id="jvKey" type="password" maxlength="300" placeholder="Jarvis API Key · sk-ant-… or sk-… (PC-free AI)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="text-transform:none;letter-spacing:.02em"></div>
   <div class="fbtns" style="margin-top:6px"><button id="cloneMode">VOICE: UK TTS</button><button id="cloneRec">🎙 RECORD SAMPLE</button></div>
   <div class="fbtns" style="margin-top:6px"><button id="clonePackBtn">📥 IMPORT VOICE PACK</button><input id="clonePackFile" type="file" accept=".json,application/json" hidden></div>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;font-size:11px;letter-spacing:.06em;color:var(--cy)">VOICE VOL<input id="vVol" type="range" min="20" max="150" step="5" value="100" style="flex:1;accent-color:var(--gd)" aria-label="Voice volume"><span id="vVolOut" style="min-width:38px;text-align:right;color:var(--gd)">100%</span></label>
@@ -3099,6 +3100,43 @@ const _ADMIN_PASS  = '9482';
     if (/joke|funny/.test(q)) return 'I would tell you a joke about the brakes, Sir, but I fear it would not stop.';
     return 'I cannot reach the PC just now, Sir, so I am running on my wits alone. Do ask me about speed, time or the route.';
   }
+  // ☁ Standalone cloud brain: phone -> Anthropic / OpenAI directly with the saved Jarvis API Key (no PC, no tunnel)
+  const JV_KEY = 'gx_jarvis_key', jvHist = [];
+  const jvKey = () => { try { return (localStorage.getItem(JV_KEY) || '').trim(); } catch (e) { return ''; } };
+  $('jvKey').value = jvKey();
+  $('jvKey').addEventListener('change', e => {
+    const v = e.target.value.trim(); e.target.value = v;
+    try { v ? localStorage.setItem(JV_KEY, v) : localStorage.removeItem(JV_KEY); } catch (er) {}
+    jvHist.length = 0;
+    status(v ? 'J.A.R.V.I.S. cloud key saved · ' + (/^sk-ant-/.test(v) ? 'Anthropic' : 'OpenAI') + ' · works with the PC off' : 'J.A.R.V.I.S. cloud key cleared');
+  });
+  const JV_SYS = 'You are J.A.R.V.I.S., a witty, unflappable British AI co-pilot riding along in the driver\'s car, speaking aloud through their phone. ' +
+    'Address the driver as "Sir". Reply in 1-3 short spoken sentences, plain text only: no markdown, lists, emoji or URLs. ' +
+    'Use the live telemetry when relevant, never invent figures you were not given, and put road safety first: never encourage speeding or looking at the screen.';
+  async function jvCloud(q) {
+    const key = jvKey(); if (!key || navigator.onLine === false) return '';
+    const c = jvCtx(), hn = headingNow(), ant = /^sk-ant-/.test(key);
+    const live = 'Live telemetry: speed ' + (c.speed != null ? c.speed + ' ' + c.unit : 'unknown (no GPS fix)') +
+      ', heading ' + (hn.src.startsWith('NONE') ? 'unknown' : Math.round(hn.h) + '°') + ', destination ' + (c.dest || 'none set') +
+      ', mode ' + (c.mode || 'drive') + ', local time ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '.';
+    const msgs = jvHist.concat([{ role: 'user', content: live + '\n\nDriver: ' + q }]);
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000);
+    try {
+      const r = ant
+        ? await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: ac.signal, cache: 'no-store',
+            headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' },
+            body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 200, system: JV_SYS, messages: msgs }) })
+        : await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: ac.signal, cache: 'no-store',
+            headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+            body: JSON.stringify({ model: 'gpt-4o-mini', max_tokens: 200, messages: [{ role: 'system', content: JV_SYS }].concat(msgs) }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { status('J.A.R.V.I.S. cloud ' + r.status + ': ' + String((j.error && j.error.message) || 'request failed').slice(0, 90)); return ''; }
+      const out = (ant ? (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ')
+                       : (((j.choices || [])[0] || {}).message || {}).content || '').replace(/[*_#`]+/g, '').trim();
+      if (out) { jvHist.push({ role: 'user', content: q }, { role: 'assistant', content: out }); jvHist.splice(0, Math.max(0, jvHist.length - 8)); }
+      return out;
+    } catch (e) { return ''; } finally { clearTimeout(tm); }
+  }
   async function jvAsk(q) {
     if (jv.act && q.length < 40 && JV_BYE.test(q)) {
       jvSet(false); const r = 'Very good, Sir. Standing down.';
@@ -3115,6 +3153,8 @@ const _ADMIN_PASS  = '9482';
         if (r.ok) reply = String((await r.json()).reply || '');
       } catch (e) {} finally { clearTimeout(tm); }
     }
+    if (!reply) reply = await jvCloud(q);   // PC off / no tunnel -> phone-direct cloud LLM
+    if (g !== jv.gen && !jv.act) return;     // stood down while thinking
     reply = reply || jvLocal(q);
     jvToast('J.A.R.V.I.S. ▸ ' + reply, Math.max(6000, reply.length * 90));
     // hands-free: once he has finished speaking, pause 400 ms and listen again (safety timer in case onend never fires)
