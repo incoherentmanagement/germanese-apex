@@ -944,6 +944,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
   <div class="meta" id="crewMsg">Everyone with the same room code sees each other live. Beacons are AES-256 encrypted with a key derived from the room code.</div>
   <div class="crewin" style="margin-top:8px"><input id="cloneUrl" maxlength="100" placeholder="CLONE SERVER URL · http://192.168.1.20:5610" autocomplete="off" spellcheck="false" inputmode="url"></div>
   <div class="fbtns" style="margin-top:6px"><button id="cloneMode">VOICE: UK TTS</button><button id="cloneRec">🎙 RECORD SAMPLE</button></div>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;font-size:11px;letter-spacing:.06em;color:var(--cy)">VOICE VOL<input id="vVol" type="range" min="20" max="150" step="5" value="100" style="flex:1;accent-color:var(--gd)" aria-label="Voice volume"><span id="vVolOut" style="min-width:38px;text-align:right;color:var(--gd)">100%</span></label>
   <div class="meta" id="cloneMsg">MY CLONE speaks every turn and street name in your own voice, synthesised by the PC (Germanese Apex · VOICE pill → CLONE) using the room code above. Clips are cached on this phone; offline it falls back to the UK en-GB voice.</div>
   <div id="crewList"></div>
   <div class="row">
@@ -2773,10 +2774,30 @@ const _ADMIN_PASS  = '9482';
   if (SPEECH) { let n = 0; const t = setInterval(() => { if (gbVoice || ++n > 20) return clearInterval(t); pickVoice(); }, 250); }
   if (SPEECH) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } }
   const voiceLive = () => SPEECH && X.voice && (navOn || S.rec);
+  // VOICE VOL 20–150%: speechSynthesis.volume (caps at 100%) + MY CLONE <audio> (GainNode boost above 100%)
+  let vVol = 1, cloneG = null;
+  try { const v = parseInt(localStorage.getItem('gx_voice_vol'), 10); if (v >= 20 && v <= 150) vVol = v / 100; } catch (e) {}
+  function cloneVol(a) {
+    if (vVol > 1 && cloneG === null) {   // route through Web Audio once, only when a boost is first needed
+      try { const c = new (window.AudioContext || window.webkitAudioContext)(), g = c.createGain(); c.createMediaElementSource(a).connect(g); g.connect(c.destination); cloneG = { c, g }; }
+      catch (e) { cloneG = false; }
+    }
+    if (cloneG) { a.volume = 1; cloneG.g.gain.value = vVol; try { if (cloneG.c.state === 'suspended') cloneG.c.resume(); } catch (e) {} }
+    else try { a.volume = Math.min(1, vVol); } catch (e) {}
+  }
+  function vVolUI() { const p = Math.round(vVol * 100); $('vVol').value = p; $('vVolOut').textContent = p + '%'; }
+  $('vVol').addEventListener('input', e => {
+    vVol = Math.max(20, Math.min(150, +e.target.value || 100)) / 100; vVolUI();
+    try { localStorage.setItem('gx_voice_vol', String(Math.round(vVol * 100))); } catch (er) {}
+    if (window.__gaAudioUnlock) window.__gaAudioUnlock(true);
+    if (cloneAudio) cloneVol(cloneAudio);
+  });
+  $('vVol').addEventListener('change', () => { if (SPEECH) try { speechSynthesis.cancel(); speechSynthesis.speak(mkUtt('Voice volume ' + Math.round(vVol * 100) + ' percent')); } catch (e) {} status('VOICE VOL ' + Math.round(vVol * 100) + '%'); });
+  vVolUI();
   function mkUtt(t) {
     const u = new SpeechSynthesisUtterance(t);
     if (gbVoice) u.voice = gbVoice; u.lang = gbVoice ? gbVoice.lang : 'en-GB';
-    u.volume = 1.0; u.rate = 1.02; u.pitch = 1;
+    u.volume = Math.min(1, vVol); u.rate = 1.02; u.pitch = 1;
     return u;
   }
   // iOS Safari / Bluefy: the speech engine only unlocks when speak() runs synchronously inside a user tap
@@ -2932,7 +2953,7 @@ const _ADMIN_PASS  = '9482';
         const done = v => { a.onended = a.onerror = null; cloneStop = null; URL.revokeObjectURL(url); ok(v); };
         cloneStop = () => { try { a.pause(); } catch (e) {} done(false); };
         a.onended = () => done(true); a.onerror = () => done(false);
-        a.src = url; const p = a.play(); if (p && p.catch) p.catch(() => done(false));
+        cloneVol(a); a.src = url; const p = a.play(); if (p && p.catch) p.catch(() => done(false));
       } catch (e) { ok(false); }
     });
   }
@@ -2984,7 +3005,7 @@ const _ADMIN_PASS  = '9482';
       const src = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(4096, 1, 1), bufs = [];
       sp.onaudioprocess = e => bufs.push(new Float32Array(e.inputBuffer.getChannelData(0)));
       src.connect(sp); sp.connect(ctx.destination);                 // output stays silent (buffer never written)
-      for (let s = 15; s > 0; s--) { btn.textContent = '● REC ' + s + 's'; cloneMsg('Recording: read any sentence naturally, close to the phone… ' + s + 's'); await new Promise(r => setTimeout(r, 1000)); }
+      for (let s = 25; s > 0; s--) { btn.textContent = '● REC ' + (s - 1) + 's...'; cloneMsg('Recording: read the full paragraph naturally, close to the phone… ' + (s - 1) + 's'); await new Promise(r => setTimeout(r, 1000)); }
       sp.disconnect(); src.disconnect();
       const n = bufs.reduce((a, b) => a + b.length, 0), pcm = new Float32Array(n); let o = 0; for (const b of bufs) { pcm.set(b, o); o += b.length; }
       cloneMsg('Uploading sample to the PC…');
