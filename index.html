@@ -711,7 +711,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
 </div>
 <header>
   <div class="brand">GERMANESE APEX // MOBILE<small>TACTICAL TELEMETRY RECORDER</small></div>
-  <button class="chip" id="jvBtn" style="margin-left:auto;margin-right:6px" aria-label="Ask J.A.R.V.I.S.">🎙 JARVIS</button>
+  <button class="chip" id="jvBtn" style="margin-left:auto;margin-right:6px" aria-label="Ask MIMZY">🎙 MIMZY</button>
   <button class="chip on" id="hdrVoice" style="margin-right:8px">VOICE: ON</button>
   <div class="badge">@THEGERMANESECPT</div>
 </header>
@@ -947,7 +947,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
   <button class="tool crew" id="crewGo">CONNECT &amp; SHARE LOCATION</button>
   <div class="meta" id="crewMsg">Everyone with the same room code sees each other live. Beacons are AES-256 encrypted with a key derived from the room code.</div>
   <div class="crewin" style="margin-top:8px"><input id="cloneUrl" maxlength="100" placeholder="Clone Server URL · http://192.168.1.20:5610" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" style="text-transform:none;letter-spacing:.02em"></div>
-  <div class="crewin" style="margin-top:6px"><input id="jvKey" type="password" maxlength="300" placeholder="Jarvis API Key · sk-ant-… or sk-… (PC-free AI)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="text-transform:none;letter-spacing:.02em"></div>
+  <div class="crewin" style="margin-top:6px"><input id="jvKey" type="password" maxlength="300" placeholder="Mimzy API Key · sk-ant-… or sk-… (optional · free AI without)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="text-transform:none;letter-spacing:.02em"></div>
   <div class="fbtns" style="margin-top:6px"><button id="cloneMode">VOICE: UK TTS</button><button id="cloneRec">🎙 RECORD SAMPLE</button></div>
   <div class="fbtns" style="margin-top:6px"><button id="clonePackBtn">📥 IMPORT VOICE PACK</button><input id="clonePackFile" type="file" accept=".json,application/json" hidden></div>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;font-size:11px;letter-spacing:.06em;color:var(--cy)">VOICE VOL<input id="vVol" type="range" min="20" max="150" step="5" value="100" style="flex:1;accent-color:var(--gd)" aria-label="Voice volume"><span id="vVolOut" style="min-width:38px;text-align:right;color:var(--gd)">100%</span></label>
@@ -977,7 +977,7 @@ html[data-layout="track"] .mapwrap #map { height:100% !important; min-height:0 !
 </div>
 <div id="status">Ready. Pick a mode, tap START and allow Location + Motion access.</div>
 <div id="jvToast" role="status" aria-live="polite" style="position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9000;display:none;padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.82);border:1px solid var(--cy);color:#fff;font-size:14px;line-height:1.35;letter-spacing:.02em;text-transform:none;white-space:pre-line;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)"></div>
-<form id="jvAskBox" autocomplete="off" style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9001;display:none;gap:6px;padding:8px;border-radius:12px;background:rgba(0,0,0,.88);border:1px solid var(--cy)"><input id="jvAskIn" type="text" enterkeyhint="send" placeholder="Ask Jarvis… (tap 🎙 on the keyboard to dictate)" style="flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--cy);background:#000;color:#fff"><button type="submit" class="chip">ASK</button><button type="button" class="chip" id="jvAskX" aria-label="Close">✕</button></form>
+<form id="jvAskBox" autocomplete="off" style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9001;display:none;gap:6px;padding:8px;border-radius:12px;background:rgba(0,0,0,.88);border:1px solid var(--cy)"><input id="jvAskIn" type="text" enterkeyhint="send" placeholder="Ask MIMZY… (tap 🎙 on the keyboard to dictate)" style="flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--cy);background:#000;color:#fff"><button type="submit" class="chip">ASK</button><button type="button" class="chip" id="jvAskX" aria-label="Close">✕</button></form>
 <div class="meta">
   Fully offline: GPS, motion and orientation sensors are recorded on the phone and stored locally, so you can stop, close the page and
   resume later. Safari only grants Location/Motion on <b>https://</b> pages (GitHub Pages works). Mount the phone firmly and tap
@@ -3078,10 +3078,10 @@ const _ADMIN_PASS  = '9482';
   });
   cloneUI(); if (X.clone && cloneBase()) setTimeout(clonePing, 1500);
 
-  // ================= 🎙 J.A.R.V.I.S. · hands-free co-pilot: speech -> PC POST /jarvis (LLM) -> subtitle + MY CLONE / en-GB voice =================
+  // ================= 🎙 MIMZY · hands-free co-pilot: speech -> PC POST /jarvis (LLM) -> subtitle + MY CLONE / en-GB voice =================
   // jv.act = hands-free mode ON (button toggle); jv.on = recogniser running; jv.gen bumps on every toggle so stale callbacks die
-  const jv = { on: false, act: false, rec: null, t: 0, miss: 0, gen: 0 };
-  const JV_BYE = /\b(stand(ing)? down|thanks?,? jarvis|thank you,? jarvis|that'?s all,? jarvis|goodbye,? jarvis)\b/i;
+  const jv = { on: false, act: false, rec: null, t: 0, miss: 0, gen: 0, talk: false };   // talk = reply being spoken
+  const JV_BYE = /\b(stand(ing)? down|thanks?,? (?:jarvis|mimzy)|thank you,? (?:jarvis|mimzy)|that'?s all,? (?:jarvis|mimzy)|goodbye,? (?:jarvis|mimzy))\b/i;
   const jvOnce = f => { let d = false; return () => { if (!d) { d = true; f(); } }; };
   function jvToast(t, ms) {
     const el = $('jvToast'); el.textContent = t; el.style.display = 'block';
@@ -3100,25 +3100,51 @@ const _ADMIN_PASS  = '9482';
     if (/joke|funny/.test(q)) return 'I would tell you a joke about the brakes, Sir, but I fear it would not stop.';
     return 'I cannot reach the PC just now, Sir, so I am running on my wits alone. Do ask me about speed, time or the route.';
   }
-  // ☁ Standalone cloud brain: phone -> Anthropic / OpenAI directly with the saved Jarvis API Key (no PC, no tunnel)
-  const JV_KEY = 'gx_jarvis_key', jvHist = [];
-  const jvKey = () => { try { return (localStorage.getItem(JV_KEY) || '').trim(); } catch (e) { return ''; } };
+  // ☁ Standalone cloud brain: phone -> Anthropic / OpenAI directly with the saved Mimzy API Key (no PC, no tunnel)
+  const JV_KEY = 'gx_mimzy_key', JV_KEY_OLD = 'gx_jarvis_key', jvHist = [];   // old key name still read + written
+  const jvKey = () => { try { return (localStorage.getItem(JV_KEY) || localStorage.getItem(JV_KEY_OLD) || '').trim(); } catch (e) { return ''; } };
   $('jvKey').value = jvKey();
   $('jvKey').addEventListener('change', e => {
     const v = e.target.value.trim(); e.target.value = v;
-    try { v ? localStorage.setItem(JV_KEY, v) : localStorage.removeItem(JV_KEY); } catch (er) {}
+    try { [JV_KEY, JV_KEY_OLD].forEach(k => v ? localStorage.setItem(k, v) : localStorage.removeItem(k)); } catch (er) {}
     jvHist.length = 0;
-    status(v ? 'J.A.R.V.I.S. cloud key saved · ' + (/^sk-ant-/.test(v) ? 'Anthropic' : 'OpenAI') + ' · works with the PC off' : 'J.A.R.V.I.S. cloud key cleared');
+    status(v ? 'MIMZY cloud key saved · ' + (/^sk-ant-/.test(v) ? 'Anthropic' : 'OpenAI') + ' · works with the PC off' : 'MIMZY key cleared · using the free AI');
   });
-  const JV_SYS = 'You are J.A.R.V.I.S., a witty, unflappable British AI co-pilot riding along in the driver\'s car, speaking aloud through their phone. ' +
-    'Address the driver as "Sir". Reply in 1-3 short spoken sentences, plain text only: no markdown, lists, emoji or URLs. ' +
+  const JV_SYS = 'You are Mimzy, a sharp, dry-witted, loyal British AI co-pilot riding along in the driver\'s car, speaking aloud through their phone. ' +
+    'Address the driver as "Sir". Reply in 1-3 short spoken sentences, plain text only: no markdown, lists, emoji or URLs. Answer any question at all, briefly. ' +
     'Use the live telemetry when relevant, never invent figures you were not given, and put road safety first: never encourage speeding or looking at the screen.';
-  async function jvCloud(q) {
-    const key = jvKey(); if (!key || navigator.onLine === false) return '';
-    const c = jvCtx(), hn = headingNow(), ant = /^sk-ant-/.test(key);
-    const live = 'Live telemetry: speed ' + (c.speed != null ? c.speed + ' ' + c.unit : 'unknown (no GPS fix)') +
+  const jvLive = () => {
+    const c = jvCtx(), hn = headingNow();
+    return 'Live telemetry: speed ' + (c.speed != null ? c.speed + ' ' + c.unit : 'unknown (no GPS fix)') +
       ', heading ' + (hn.src.startsWith('NONE') ? 'unknown' : Math.round(hn.h) + '°') + ', destination ' + (c.dest || 'none set') +
       ', mode ' + (c.mode || 'drive') + ', local time ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '.';
+  };
+  const jvTidy = t => String(t || '').replace(/[*_#`]+/g, '').replace(/\s+/g, ' ').trim();
+  // 🆓 Zero-key brain: Pollinations public text API (no account). Free tier is rate-limited per network; any failure -> ''
+  let jvFreeWait = 0;
+  async function jvFree(q) {
+    if (navigator.onLine === false || Date.now() < jvFreeWait) return '';
+    const msgs = [{ role: 'system', content: JV_SYS }].concat(jvHist, [{ role: 'user', content: jvLive() + '\n\nDriver: ' + q }]);
+    const call = async (url, body, json) => {
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000);
+      try {
+        const r = await fetch(url, { method: 'POST', signal: ac.signal, cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        if (r.status === 402 || r.status === 429) { jvFreeWait = Date.now() + 1000 * (+r.headers.get('Retry-After') || 45); return ''; }
+        if (!r.ok) return '';
+        if (!json) { const t = await r.text(); return /^\s*\{/.test(t) ? '' : t; }
+        const j = await r.json(); return (((j.choices || [])[0] || {}).message || {}).content || '';
+      } catch (e) { return ''; } finally { clearTimeout(tm); }
+    };
+    let out = jvTidy(await call('https://text.pollinations.ai/openai', { model: 'openai-fast', messages: msgs, private: true }, true));
+    if (!out && Date.now() >= jvFreeWait) out = jvTidy(await call('https://text.pollinations.ai/', { messages: msgs, private: true }, false));
+    out = (out.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || []).slice(0, 3).join('').trim().slice(0, 320);   // 1-3 sentences (no lookbehind: old iOS)
+    if (out) { jvHist.push({ role: 'user', content: q }, { role: 'assistant', content: out }); jvHist.splice(0, Math.max(0, jvHist.length - 8)); }
+    return out;
+  }
+  async function jvCloud(q) {
+    const key = jvKey(); if (navigator.onLine === false) return '';
+    if (!key) return jvFree(q);                                         // no paid key yet -> free public AI
+    const ant = /^sk-ant-/.test(key), live = jvLive();
     const msgs = jvHist.concat([{ role: 'user', content: live + '\n\nDriver: ' + q }]);
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000);
     try {
@@ -3130,7 +3156,7 @@ const _ADMIN_PASS  = '9482';
             headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' },
             body: JSON.stringify({ model: 'gpt-4o-mini', max_tokens: 200, messages: [{ role: 'system', content: JV_SYS }].concat(msgs) }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { status('J.A.R.V.I.S. cloud ' + r.status + ': ' + String((j.error && j.error.message) || 'request failed').slice(0, 90)); return ''; }
+      if (!r.ok) { status('MIMZY cloud ' + r.status + ': ' + String((j.error && j.error.message) || 'request failed').slice(0, 90)); return ''; }
       const out = (ant ? (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ')
                        : (((j.choices || [])[0] || {}).message || {}).content || '').replace(/[*_#`]+/g, '').trim();
       if (out) { jvHist.push({ role: 'user', content: q }, { role: 'assistant', content: out }); jvHist.splice(0, Math.max(0, jvHist.length - 8)); }
@@ -3140,10 +3166,10 @@ const _ADMIN_PASS  = '9482';
   async function jvAsk(q) {
     if (jv.act && q.length < 40 && JV_BYE.test(q)) {
       jvSet(false); const r = 'Very good, Sir. Standing down.';
-      jvToast('J.A.R.V.I.S. ▸ ' + r, 5000); if (X.voice) say(r, true, true); return;
+      jvToast('MIMZY ▸ ' + r, 5000); if (X.voice) say(r, true, true); return;
     }
     const g = jv.gen;
-    jvToast('YOU ▸ ' + q + '\nJ.A.R.V.I.S. thinking…', 30000);
+    jvToast('YOU ▸ ' + q + '\nMIMZY thinking…', 30000);
     let reply = '';
     if (cloneBase() && !cloneMixed() && navigator.onLine !== false) {
       const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 30000);
@@ -3156,22 +3182,51 @@ const _ADMIN_PASS  = '9482';
     if (!reply) reply = await jvCloud(q);   // PC off / no tunnel -> phone-direct cloud LLM
     if (g !== jv.gen && !jv.act) return;     // stood down while thinking
     reply = reply || jvLocal(q);
-    jvToast('J.A.R.V.I.S. ▸ ' + reply, Math.max(6000, reply.length * 90));
+    jvToast('MIMZY ▸ ' + reply, Math.max(6000, reply.length * 90));
     // hands-free: once he has finished speaking, pause 400 ms and listen again (safety timer in case onend never fires)
-    const next = jvOnce(() => setTimeout(() => { if (jv.act && g === jv.gen && !jv.on) jvListen(); }, 400));
-    if (X.voice) { say(reply, true, true, next); setTimeout(next, reply.length * 110 + 9000); }
+    const next = jvOnce(() => { jv.talk = false; setTimeout(() => { if (jv.act && g === jv.gen && !jv.on) jvListen(); }, 400); });
+    if (X.voice) { jv.talk = true; say(reply, true, true, next); setTimeout(next, reply.length * 110 + 9000); jvBarge(jv.gen); }
     else setTimeout(next, 1500);
+  }
+  // ✋ barge-in: tap MIMZY (any phone) or talk over him (non-iOS: a mic level meter while he speaks) -> hush + listen now
+  const JV_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const JV_BARGE = 0.06;                                                // RMS threshold, echo-cancelled mic
+  function jvHush() {
+    jv.talk = false; ++cloneTok;
+    try { if (cloneStop) cloneStop(); else if (cloneAudio && !cloneAudio.paused) cloneAudio.pause(); } catch (e) {}
+    try { speechSynthesis.cancel(); } catch (e) {}
+  }
+  function jvInterrupt() { jvHush(); jvSet(true); jvListen(); }
+  async function jvBarge(g) {   // iOS: opening the mic mid-utterance stops speechSynthesis, so tap-to-interrupt only
+    if (JV_IOS || !jv.act || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return;
+    let st = null, ac = null;
+    try {
+      st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+      ac = new (window.AudioContext || window.webkitAudioContext)(); const an = ac.createAnalyser(); an.fftSize = 1024;
+      ac.createMediaStreamSource(st).connect(an);
+      const buf = new Float32Array(an.fftSize), t0 = Date.now(); let hit = 0;
+      while (jv.talk && g === jv.gen) {
+        await new Promise(r => setTimeout(r, 50));
+        an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+        if (Date.now() - t0 < 400) continue;                          // skip his first syllables
+        hit = Math.sqrt(s / buf.length) > JV_BARGE ? hit + 50 : 0;
+        if (hit >= 250 && jv.talk && g === jv.gen) { jvInterrupt(); break; }
+      }
+    } catch (e) {} finally {
+      try { st && st.getTracks().forEach(t => t.stop()); } catch (e) {}
+      try { ac && ac.close(); } catch (e) {}
+    }
   }
   function jvUI() {
     const b = $('jvBtn'); b.classList.toggle('on', jv.act || jv.on); b.classList.toggle('jv-live', jv.act);
-    b.textContent = jv.on ? '● LISTENING' : jv.act ? 'JARVIS: ON' : '🎙 JARVIS'; b.setAttribute('aria-pressed', String(jv.act));
+    b.textContent = jv.on ? '● LISTENING' : jv.act ? 'MIMZY: ON' : '🎙 MIMZY'; b.setAttribute('aria-pressed', String(jv.act));
   }
   function jvSet(on) {
     jv.act = on; jv.gen++; jv.miss = 0;
     if (!on && jv.rec) try { jv.rec.abort(); } catch (e) {}
     jvUI();
   }
-  // inline "Ask Jarvis…" box: iOS keyboard 🎙 dictation works here even when webkitSpeechRecognition does not
+  // inline "Ask MIMZY…" box: iOS keyboard 🎙 dictation works here even when webkitSpeechRecognition does not
   function jvBox(show, focus) {
     const f = $('jvAskBox'); f.style.display = show ? 'flex' : 'none';
     if (show && focus) try { $('jvAskIn').focus(); } catch (e) {}
@@ -3181,9 +3236,13 @@ const _ADMIN_PASS  = '9482';
     i.value = ''; i.blur(); jvBox(false); jvAsk(q);
   });
   $('jvAskX').addEventListener('click', () => { $('jvAskIn').blur(); jvBox(false); });
-  function jvFallback(why) { jvToast('J.A.R.V.I.S. ▸ ' + why + ' — type or dictate below, Sir.', 7000); jvBox(true, true); }
+  function jvFallback(why) { jvToast('MIMZY ▸ ' + why + ' — type or dictate below, Sir.', 7000); jvBox(true, true); }
   $('jvBtn').addEventListener('click', () => {
-    if (jv.act) { jvSet(false); try { speechSynthesis.cancel(); } catch (e) {} jvToast('J.A.R.V.I.S. ▸ Standing by, Sir.', 3000); return; }
+    if (jv.talk && !jv.on) {                                            // tap while he speaks: cut him off, listen now
+      jvHush(); try { window.__gaAudioUnlock && window.__gaAudioUnlock(true); } catch (e) {}
+      jvSet(true); jvListen(); return;
+    }
+    if (jv.act) { jvSet(false); try { speechSynthesis.cancel(); } catch (e) {} jvToast('MIMZY ▸ Standing by, Sir.', 3000); return; }
     try { window.__gaAudioUnlock && window.__gaAudioUnlock(true); } catch (e) {}   // iOS: AudioContext resume + silent pulse, in the tap
     try { speechSynthesis.resume(); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
     if (X.clone) { cloneUnlocked = true; cloneUnlock(); }
